@@ -1,0 +1,24 @@
+name: Result correction
+description: A published result is wrong, incomplete or out of date
+title: "Correction: "
+labels: [correction]
+body:
+  - type: markdown
+    attributes:
+      value: Do not describe an unpublished vulnerability here. See SECURITY.md.
+  - type: input
+    id: product
+    attributes: { label: Product and version }
+    validations: { required: true }
+  - type: input
+    id: row
+    attributes: { label: "Check or latency row, with a link", placeholder: "IN-01, or 50 requests per second" }
+    validations: { required: true }
+  - type: textarea
+    id: observed
+    attributes: { label: What you see instead, description: "Commands, setup and output, or a link to the code. Remove keys and personal data first." }
+    validations: { required: true }
+  - type: dropdown
+    id: role
+    attributes: { label: Your connection to the product, options: [Maintainer or vendor, User, Other] }
+    validations: { required: true }

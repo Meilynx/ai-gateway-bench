@@ -1,0 +1,29 @@
+x-gateway: &gateway
+  image: portkeyai/gateway:1.15.2@sha256:97f094d9c8a764cbfaa2a7138c0017b247ca923bb06db1b4c13b7f8a33b5200d
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "8787:8787"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8787/ >/dev/null || exit 1"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+  portkey:
+    <<: *gateway
+    profiles: ["default"]
+    container_name: bench-portkey
+    entrypoint: ["node", "/app/build/start-server.js", "--headless"]
+    environment:
+      ENVIRONMENT: production
+
+  portkey-regulated:
+    <<: *gateway
+    profiles: ["regulated"]
+    container_name: bench-portkey
+    environment:
+      TRUSTED_CUSTOM_HOSTS: "host.docker.internal,localhost,127.0.0.1"

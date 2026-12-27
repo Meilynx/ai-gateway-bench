@@ -1,0 +1,14 @@
+product,area,tested,highest_requests_per_second_held,note
+Agent Router,prompts and answers,2026-10,200,
+Atryum,agent actions,2026-10,200,
+Bifrost,prompts and answers,2026-10,200,
+Helicone AI Gateway,prompts and answers,2026-10,200,
+Kong Gateway,prompts and answers,2026-10,200,
+Meilynx,prompts and answers,2026-10,200,
+Meilynx,prompts and answers,2026-11,200,
+Portkey Gateway,prompts and answers,2026-10,200,
+TensorZero,prompts and answers,2026-10,150,"With its other record store, ClickHouse, it held 200 with about 0.2 seconds of added delay."
+IBM ContextForge,prompts and answers,2026-10,40,
+Plano,prompts and answers,2026-10,8,
+LiteLLM,prompts and answers,2026-10,3,
+VerifyWise,prompts and answers,2026-10,3,

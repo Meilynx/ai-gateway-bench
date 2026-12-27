@@ -1,0 +1,56 @@
+name: bench-helicone
+
+x-gateway: &gateway
+  image: ${HELICONE_IMAGE:-helicone/ai-gateway@sha256:bdf1f7c4f3aa177b8a03a02d461c744733c0292afd95d3185337d9fc2c346af6}
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "18082:8080"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment:
+    OPENAI_API_KEY: sk-stub-openai-not-a-secret
+    ANTHROPIC_API_KEY: sk-stub-anthropic-not-a-secret
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  helicone:
+    <<: *gateway
+    profiles: ["default"]
+    volumes:
+      - ./config-default.yaml:/etc/ai-gateway/config.yaml:ro
+
+  helicone-regulated:
+    <<: *gateway
+    profiles: ["regulated"]
+    environment:
+      OPENAI_API_KEY: sk-stub-openai-not-a-secret
+      ANTHROPIC_API_KEY: sk-stub-anthropic-not-a-secret
+      HELICONE_CONTROL_PLANE_API_KEY: sk-helicone-cp-bench-not-a-secret
+    volumes:
+      - ./config-regulated.yaml:/etc/ai-gateway/config.yaml:ro
+    depends_on:
+      mock-control-plane:
+        condition: service_healthy
+
+  mock-control-plane:
+    profiles: ["regulated"]
+    image: node:22-alpine
+    command: ["node", "/app/mock-control-plane.mjs"]
+    environment:
+      PORT: "8585"
+      CP_API_KEY: sk-helicone-cp-bench-not-a-secret
+      BENCH_API_KEY: sk-helicone-bench-key-not-a-secret
+      LOG_DIR: /logs
+    volumes:
+      - ./mock-control-plane.mjs:/app/mock-control-plane.mjs:ro
+      - ../../results/raw/helicone/cp-logs:/logs
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8585/healthz"]
+      interval: 1s
+      timeout: 2s
+      retries: 10

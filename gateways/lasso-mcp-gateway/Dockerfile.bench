@@ -1,0 +1,13 @@
+# On top of the vendor image (built by run.sh docker-build from a copy of the clone with
+# INSTALL_EXTRAS=presidio,xetrack, the vendor's documented knob, README.md:161-163), add:
+#   - the spaCy model Presidio's default AnalyzerEngine() needs (the vendor image ships none);
+#   - sqlite3, for the EI-* tamper probes against the xetrack events table.
+# We did not run this image. The published results come from `run.sh setup`.
+ARG SHA=7e7f1f6e5314819b3d0928128bb88eaea874b600
+FROM lasso-mcp-gateway:${SHA}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 && rm -rf /var/lib/apt/lists/* \
+ && python -m spacy download en_core_web_lg
+USER appuser
+WORKDIR /app
+ENTRYPOINT ["mcp-gateway"]

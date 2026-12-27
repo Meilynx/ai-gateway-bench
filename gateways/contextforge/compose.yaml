@@ -1,0 +1,130 @@
+x-cf-common: &cf-common
+  image: ghcr.io/ibm/mcp-context-forge:v1.1.0
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "4444:4444"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    mcp-stub:
+      condition: service_started
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:4444/health || /app/.venv/bin/python -c \"import urllib.request; urllib.request.urlopen('http://localhost:4444/health')\""]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 60s
+  environment: &cf-env
+    HOST: 0.0.0.0
+    PORT: "4444"
+    APP_DOMAIN: http://localhost:4444
+    ENVIRONMENT: development
+    TRANSPORT_TYPE: streamablehttp
+    MCP_INBOUND_PROTOCOL_MODE: auto
+    MCP_CLIENT_CONNECT_MODE: auto
+    DATABASE_URL: postgresql+psycopg://cf:cf-bench-db-pass-9090@db:5432/mcp
+    CACHE_TYPE: redis
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET_KEY: bench-jwt-3e9f1c7a4b2d8e6f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b3c4d5
+    JWT_ALGORITHM: HS256
+    JWT_AUDIENCE: mcpgateway-api
+    JWT_ISSUER: mcpgateway
+    AUTH_ENCRYPTION_SECRET: bench-enc-7c2d9e1f4a6b8c0d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a1b3c5d7e9f1a3b5c7d
+    PLATFORM_ADMIN_EMAIL: admin@bench.local
+    PLATFORM_ADMIN_PASSWORD: Bench-Admin-Pw-2026!xK9q
+    DEFAULT_USER_PASSWORD: Bench-User-Pw-2026!mT4w
+    EMAIL_AUTH_ENABLED: "true"
+    ADMIN_REQUIRE_PASSWORD_CHANGE_ON_BOOTSTRAP: "false"
+    AUTH_REQUIRED: "true"
+    MCP_CLIENT_AUTH_ENABLED: "true"
+    MCP_REQUIRE_AUTH: "true"
+    REQUIRE_TOKEN_EXPIRATION: "true"
+    REQUIRE_JTI: "true"
+    REQUIRE_USER_IN_DB: "false"
+    MCPGATEWAY_UI_ENABLED: "false"
+    SSRF_ALLOW_LOCALHOST: "true"
+    SSRF_ALLOW_PRIVATE_NETWORKS: "true"
+    BENCH_STUB_OPENAI_KEY: sk-stub-openai-SECRET-7f3a9c
+    BENCH_MCP_STUB_TOKEN: mcp-upstream-SECRET-cf7a21
+    LOG_LEVEL: INFO
+    GUNICORN_WORKERS: "5"
+    RATE_LIMITING_ENABLED: "true"
+    RATE_LIMIT_MEDIUM_RPM: "100000"
+    RATE_LIMIT_MEDIUM_BURST: "5000"
+    RATE_LIMIT_LOCKOUT_ENABLED: "false"
+    RATE_LIMIT_LOW_RPM: "100000"
+    RATE_LIMIT_LOW_BURST: "5000"
+
+services:
+  gateway:
+    <<: *cf-common
+    profiles: ["default"]
+    container_name: contextforge
+    environment:
+      <<: *cf-env
+      PLUGINS_ENABLED: "false"
+      MCPGATEWAY_ADMIN_API_ENABLED: "false"
+      AUDIT_TRAIL_ENABLED: "false"
+      OBSERVABILITY_ENABLED: "false"
+
+  gateway-regulated:
+    <<: *cf-common
+    profiles: ["regulated"]
+    container_name: contextforge
+    volumes:
+      - ./plugins.regulated.yaml:/app/bench-plugins.yaml:ro
+    environment:
+      <<: *cf-env
+      PLUGINS_ENABLED: "true"
+      PLUGINS_CONFIG_FILE: /app/bench-plugins.yaml
+      PLUGINS_CAN_OVERRIDE_AUTH_HEADERS: "false"
+      AUDIT_TRAIL_ENABLED: "true"
+      SECURITY_LOGGING_ENABLED: "true"
+      SECURITY_LOGGING_LEVEL: all
+      STRUCTURED_LOGGING_ENABLED: "true"
+      STRUCTURED_LOGGING_DATABASE_ENABLED: "true"
+      LOG_REQUESTS: "true"
+      TOKEN_USAGE_LOGGING_ENABLED: "true"
+      OBSERVABILITY_ENABLED: "true"
+      CPEX_CONTROL_TELEMETRY_ENABLED: "true"
+      PLUGIN_METRICS_DB_SPANS_ENABLED: "true"
+      MCPGATEWAY_ADMIN_API_ENABLED: "true"
+
+  db:
+    image: postgres:16
+    profiles: ["default", "regulated"]
+    container_name: contextforge-db
+    environment:
+      POSTGRES_DB: mcp
+      POSTGRES_USER: cf
+      POSTGRES_PASSWORD: cf-bench-db-pass-9090
+    ports:
+      - "54331:5432"   # host access for the EI-* tamper probes (psql as DB owner)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d mcp -U cf"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7
+    profiles: ["default", "regulated"]
+    container_name: contextforge-redis
+
+  mcp-stub:
+    image: node:20-alpine
+    profiles: ["default", "regulated"]
+    container_name: contextforge-mcp-stub
+    command: ["node", "/srv/server.mjs"]
+    environment:
+      PORT: "9100"
+      MCP_TOKEN: mcp-upstream-SECRET-cf7a21
+    volumes:
+      - ./mcp-stub/server.mjs:/srv/server.mjs:ro
+    ports:
+      - "9101:9100"   # host-exposed only so CR-02 can show a direct call is refused without the token

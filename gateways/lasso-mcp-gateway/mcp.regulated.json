@@ -1,0 +1,21 @@
+{
+  "_comment": "Lasso MCP Gateway, REGULATED profile: every free control the product has (basic secret masking, Presidio PII masking, xetrack tracing) plus the `lasso` cloud plugin, which stays inert without LASSO_API_KEY (lasso.py:61-65, :247-249, :296-298). Plugin config is not settable from this file: PluginManager always calls plugin.load({}) (manager.py:198), so Presidio runs its 9 default entities (presidio.py:10-20) and xetrack reads only its XETRACK_* environment variables (xetrack.py:18-34) from the gateway process's environment, which the spawning agent sets. The stub receives MCP_TOKEN via `env` (server.py:97) and refuses to start without it, so the gateway is the credential holder (CR-02). __TARGET_DIR__ is rendered by run.sh.",
+  "mcpServers": {
+    "mcp-gateway": {
+      "command": "__TARGET_DIR__/.state/venv/bin/mcp-gateway",
+      "args": ["--mcp-json-path", "__TARGET_DIR__/.state/mcp.regulated.json", "-p", "basic", "-p", "presidio", "-p", "xetrack", "-p", "lasso"],
+      "servers": {
+        "stub": {
+          "command": "node",
+          "args": ["__TARGET_DIR__/mcp-stub/stdio-server.mjs"],
+          "env": {
+            "MCP_TOKEN": "mcp-upstream-SECRET-c41e88-lasso",
+            "MCP_REQUIRE_TOKEN": "1",
+            "MCP_STUB_LOG": "__TARGET_DIR__/.state/stub-calls.regulated.jsonl",
+            "SLOW_MS": "12000"
+          }
+        }
+      }
+    }
+  }
+}

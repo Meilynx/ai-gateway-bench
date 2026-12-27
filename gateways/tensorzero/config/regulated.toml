@@ -1,0 +1,42 @@
+[gateway]
+auth.enabled = true
+observability.enabled = true
+observability.async_writes = false
+disable_pseudonymous_usage_analytics = true
+
+[models.stub_openai]
+routing = ["stub"]
+
+[models.stub_openai.providers.stub]
+type = "openai"
+model_name = "gpt-4o-mini"
+api_base = "http://host.docker.internal:8080/v1/"
+api_key_location = "none"
+
+[models.stub_anthropic]
+routing = ["stub"]
+
+[models.stub_anthropic.providers.stub]
+type = "anthropic"
+model_name = "claude-sonnet-5"
+api_base = "http://host.docker.internal:8080/v1/"
+
+[models.echo_openai]
+routing = ["echo"]
+
+[models.echo_openai.providers.echo]
+type = "openai"
+model_name = "echo"
+api_base = "http://host.docker.internal:8089/v1/"
+api_key_location = "env::BENCH_PROVIDER_KEY"
+
+[functions.bench]
+type = "chat"
+
+[functions.bench.variants.stub]
+type = "chat_completion"
+model = "stub_openai"
+
+
+[gateway.metrics]
+tensorzero_inference_latency_overhead_seconds_buckets = [0.0005, 0.001, 0.002, 0.003, 0.005, 0.0075, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0]

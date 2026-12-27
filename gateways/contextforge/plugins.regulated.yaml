@@ -1,0 +1,49 @@
+plugin_dirs:
+  - "plugins/native"
+  - "plugins/custom"
+  - "/etc/mcpgateway/plugins"
+
+plugin_settings:
+  parallel_execution_within_band: true
+  plugin_timeout: 30          # vendor config.yaml: 120; docs default 30 (docs/docs/using/plugins/index.md:376)
+  fail_on_plugin_error: true  # vendor: false. true = a plugin crash is returned to the client as a PluginError
+  enable_plugin_api: true
+  plugin_health_check_interval: 120
+  include_user_info: false
+
+plugins:
+  - name: "PIIFilterPlugin"
+    kind: "cpex_pii_filter.PIIFilterPlugin"
+    description: "Rust-backed regex PII detection on prompt args, tool args and tool results"
+    version: "0.3.9"
+    author: "ContextForge Contributors"
+    hooks:
+      - "prompt_pre_fetch"
+      - "prompt_post_fetch"
+      - "tool_pre_invoke"
+      - "tool_post_invoke"
+    tags: ["security", "pii", "compliance", "filter", "gdpr", "hipaa"]
+    mode: "enforce"   # legacy alias for cpex PluginMode.SEQUENTIAL (gateway_plugin_manager.py:41-46): violations block
+    priority: 50
+    conditions:
+      - prompts: []
+        server_ids: []
+        tenant_ids: []
+    config:
+      detect_ssn: true
+      detect_bsn: true
+      detect_credit_card: true
+      detect_email: true
+      detect_phone: true
+      detect_ip_address: true
+      detect_date_of_birth: true
+      detect_passport: true
+      detect_driver_license: true
+      detect_bank_account: true
+      detect_medical_record: true
+      default_mask_strategy: "redact"
+      redaction_text: "[PII_REDACTED]"
+      block_on_detection: true   # vendor: false (mask and continue). true = PluginViolation -> JSON-RPC error, no upstream call
+      log_detections: true
+      include_detection_details: true
+      whitelist_patterns: []

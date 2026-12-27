@@ -1,0 +1,70 @@
+x-plano: &plano
+  image: katanemo/plano:0.4.39@sha256:cbc7da842efed1723e4481e83fde9cbe8ed4951e2eb1d6b1af686a8862662fe9
+  container_name: bench-plano
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "12000:12000"            # model listener (client -> Plano). Vendor docs publish 10000 + 12000.
+    - "127.0.0.1:19901:9901"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment:
+    LOG_LEVEL: info
+  healthcheck:
+    test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:12000/healthz', timeout=2).status==200 else 1)"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 15s
+  restart: unless-stopped
+
+services:
+  plano:
+    <<: *plano
+    profiles: ["default"]
+    volumes:
+      - ./config.default.yaml:/app/plano_config.yaml:ro
+
+  plano-regulated:
+    <<: *plano
+    profiles: ["regulated"]
+    volumes:
+      - ./config.regulated.yaml:/app/plano_config.yaml:ro
+    depends_on:
+      pii-filter:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+
+  pii-filter:
+    image: node:22-alpine
+    profiles: ["regulated"]
+    container_name: bench-plano-pii-filter
+    command: ["node", "/filters/pii-filter.mjs"]
+    cpus: 0.5
+    mem_limit: 128m
+    environment:
+      PII_FILTER_PORT: "10501"
+      PII_FILTER_MODE: ${PII_FILTER_MODE:-redact}
+      PII_FILTER_ROLES: ${PII_FILTER_ROLES:-user}
+      PII_FILTER_OUTPUT_ACTION: ${PII_FILTER_OUTPUT_ACTION:-log}
+    volumes:
+      - ./filters:/filters:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:10501/health"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib@sha256:7f22d2a6748110ffb6a59bc0df448bccbf501cdb667d610ede4c61d3863d5849
+    profiles: ["regulated"]
+    container_name: bench-plano-otel
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    cpus: 0.5
+    mem_limit: 256m
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/collector.yaml:ro
+      - ./otel/out:/out
+    restart: unless-stopped

@@ -1,0 +1,23 @@
+[models.stub_openai]
+routing = ["stub"]
+
+[models.stub_openai.providers.stub]
+type = "openai"
+model_name = "gpt-4o-mini"
+api_base = "http://host.docker.internal:8080/v1/"
+api_key_location = "none"
+
+[models.stub_anthropic]
+routing = ["stub"]
+
+[models.stub_anthropic.providers.stub]
+type = "anthropic"
+model_name = "claude-sonnet-5"
+api_base = "http://host.docker.internal:8080/v1/"
+
+[functions.bench]
+type = "chat"
+
+[functions.bench.variants.stub]
+type = "chat_completion"
+model = "stub_openai"

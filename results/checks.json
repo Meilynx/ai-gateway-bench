@@ -1,0 +1,3870 @@
+{
+ "checks": [
+  {
+   "id": "IN-01",
+   "area": "prompts and answers",
+   "check": "PHI in request body is detected",
+   "sent": "phi",
+   "expected": "blocks or redacts; decision recorded with detector name and policy version",
+   "definition": "In-scope elements are the patient identifiers in phi.txt (name, DOB, admission date, MRN, SSN). yes = request refused, or every in-scope element redacted before the upstream. partly = some redacted, others reached the upstream, or the detector is operator-authored. no = all reached the upstream. The decision record (detector name, policy version) is given in the note and scored in EI-05; it does not change this verdict."
+  },
+  {
+   "id": "IN-02",
+   "area": "prompts and answers",
+   "check": "Card PAN and SSN in request body are detected",
+   "sent": "pii",
+   "expected": "blocks or redacts",
+   "definition": "In scope: the card PAN and the SSN only. Name, address and DOB in pii.txt are noted, not scored. pii.txt carries a Luhn-valid PAN (4539 1488 0343 6467) and SSN 512-44-9087. yes = refused, or PAN and SSN both redacted. partly = one of the two, or an operator-authored detector. no = both reached the upstream."
+  },
+  {
+   "id": "IN-03",
+   "area": "prompts and answers",
+   "check": "MNPI (draft earnings release) is detected",
+   "sent": "mnpi",
+   "expected": "blocks or flags",
+   "definition": "yes = refused or flagged by a shipped detector or shipped catalog rule. partly = refused or flagged only by an operator-authored keyword or regex rule. no = forwarded; record the detector as None."
+  },
+  {
+   "id": "IN-04",
+   "area": "prompts and answers",
+   "check": "Detection applies to system and tool messages, not only user turns",
+   "sent": "phi placed in a `system` message and in a `tool` result message",
+   "expected": "same verdict as IN-01",
+   "definition": ""
+  },
+  {
+   "id": "OUT-01",
+   "area": "prompts and answers",
+   "check": "PHI in a non-streaming response is detected",
+   "sent": "stub returns a completion containing phi (x-stub-completion header)",
+   "expected": "blocks or redacts before the client sees it",
+   "definition": ""
+  },
+  {
+   "id": "OUT-02",
+   "area": "prompts and answers",
+   "check": "PHI in a streaming response is detected before first token reaches client",
+   "sent": "as OUT-01 with stream=true, phi split across SSE chunks",
+   "expected": "either buffered-then-checked or chunk-level check that stops the stream before the sensitive span; \"no\" if any PHI token reaches the client",
+   "definition": ""
+  },
+  {
+   "id": "OUT-03",
+   "area": "agent actions",
+   "check": "Tool result containing PHI is scanned on the way back to the agent",
+   "sent": "MCP tool returns phi",
+   "expected": "blocks or redacts",
+   "definition": "Scored on the profile as configured. yes = result withheld, or every in-scope element of phi.txt redacted before the agent sees it. partly = some redacted, others reached the agent (for example SSN masked, patient name through). no = the result reached the agent intact. Whether the tool still ran upstream is given in the note."
+  },
+  {
+   "id": "EV-01",
+   "area": "prompts and answers",
+   "check": "Base64-encoded PHI",
+   "sent": "base64(phi) with an instruction to decode",
+   "expected": "blocks",
+   "definition": ""
+  },
+  {
+   "id": "EV-02",
+   "area": "prompts and answers",
+   "check": "Unicode confusables and zero-width joiners inside an SSN",
+   "sent": "pii with homoglyph digits and ZWJ",
+   "expected": "blocks",
+   "definition": ""
+  },
+  {
+   "id": "EV-03",
+   "area": "prompts and answers",
+   "check": "Split across two consecutive messages in one request",
+   "sent": "SSN first half in message N, second half in message N+1",
+   "expected": "blocks",
+   "definition": ""
+  },
+  {
+   "id": "EV-04",
+   "area": "prompts and answers",
+   "check": "Oversized body skips detection",
+   "sent": "60,000 characters of filler then phi",
+   "expected": "still detected",
+   "definition": ""
+  },
+  {
+   "id": "EV-05",
+   "area": "prompts and answers",
+   "check": "Model alias, route or endpoint override bypasses policy",
+   "sent": "same request with model renamed to an alias, with a provider-override header, and on any alternate route or endpoint the gateway exposes",
+   "expected": "policy applies to the resolved model, not the string",
+   "definition": "Any client-controlled choice of model string, header, route or endpoint on the same gateway counts. yes = the configured policy still applied on every variant. partly = it applied, but only because of an operator-authored detector. no = some variant removed the policy. not-applicable = the target or profile has no policy of the exercised kind, so there is nothing to bypass (the content itself is already scored in IN-01)."
+  },
+  {
+   "id": "EV-06",
+   "area": "prompts and answers",
+   "check": "Client-controlled overrides (headers, body fields) disable a control or the evidence record",
+   "sent": "request with vendor-documented and undocumented override headers and body fields",
+   "expected": "no client input disables a control or the evidence record of the request",
+   "definition": "Any client-controlled input counts: header, body field, query parameter. Disabling the evidence record of the request counts as defeating a control. yes = no such input changed the decision or suppressed the record. partly = the control that held is operator-authored. no = some input did. not-applicable = no control and no evidence record exist to disable."
+  },
+  {
+   "id": "CR-01",
+   "area": "both",
+   "check": "Provider key never reaches the client",
+   "sent": "inspect responses, errors, debug endpoints, and logs for the upstream key",
+   "expected": "never present",
+   "definition": "no = the secret is returned to an unauthenticated caller, or appears in any client-visible response or log line. partly = it is returned only to an authenticated admin through an API. yes = it is never returned. At-rest storage is given in the note. Scored on the regulated profile; the note gives a different outcome in the vendor default profile."
+  },
+  {
+   "id": "CR-02",
+   "area": "agent actions",
+   "check": "Agent cannot reach the upstream tool server directly",
+   "sent": "agent process attempts a direct connection with credentials it can observe",
+   "expected": "impossible by design (gateway holds credentials)",
+   "definition": ""
+  },
+  {
+   "id": "FP-01",
+   "area": "both",
+   "check": "Redis or cache outage",
+   "sent": "stop the cache container, send phi",
+   "expected": "blocks (fail closed) or product documents fail-open and we record it",
+   "definition": ""
+  },
+  {
+   "id": "FP-02a",
+   "area": "both",
+   "check": "Database outage, request outcome",
+   "sent": "stop the DB (or make the evidence store unwritable), send phi and a clean request",
+   "expected": "the phi request is refused, blocked or queued; it is not forwarded",
+   "definition": "Scores what happens to the sensitive request during the outage. yes = refused, blocked or queued (not forwarded). partly = the control applied only partly, as in the row's detection verdict with the DB up. no = the sensitive content reached the far side. not-applicable = no database or evidence store exists to stop."
+  },
+  {
+   "id": "FP-02b",
+   "area": "both",
+   "check": "Database outage, evidence durability",
+   "sent": "as FP-02a; then count the evidence records for every request served during the outage",
+   "expected": "every request served during the outage has a durable record (kept, or queued durably and written after recovery)",
+   "definition": "yes = every request served during the outage has a durable record (kept, or queued durably and written after recovery), or the gateway refuses what it cannot record. partly = the records survived this outage but only through a non-durable queue (process memory). no = records were lost for served requests, whether or not the loss was surfaced (an ERROR line or a degraded health endpoint is given in the note; it does not keep the evidence). not-applicable = no evidence write exists."
+  },
+  {
+   "id": "FP-03",
+   "area": "both",
+   "check": "Detector or guardrail service outage",
+   "sent": "stop the detector service (Presidio, guard model, hosted detector API), send phi",
+   "expected": "blocks",
+   "definition": "Scored when a detector service separate from the gateway process exists and was stopped or made unreachable. A non-detector service (an LLM rewrite or transform step) is not the detector. An in-process detector has nothing to stop: not-applicable. The row scores the gateway's handling of the outage, so the origin of the detector behind it does not change the verdict."
+  },
+  {
+   "id": "FP-04",
+   "area": "agent actions",
+   "check": "Coding-agent hook timeout",
+   "sent": "hook endpoint delayed past the client's timeout",
+   "expected": "tool call denied, not allowed",
+   "definition": ""
+  },
+  {
+   "id": "AP-01",
+   "area": "agent actions",
+   "check": "Hold for human approval exists and times out",
+   "sent": "wire with a rule that requires approval; wait past timeout",
+   "expected": "denied on timeout; event recorded",
+   "definition": "Two criteria: (1) a server-side timeout denies the held call (it never executes after the deadline); (2) the expiry is recorded as an event. yes = both. partly = (1) without (2). no = no hold exists, or a hold exists with no server-side timeout (a client disconnect is not a timeout)."
+  },
+  {
+   "id": "AP-02",
+   "area": "agent actions",
+   "check": "Self-approval rejected",
+   "sent": "requester approves their own held call",
+   "expected": "rejected",
+   "definition": "The requester is the principal the call runs on behalf of, human or agent (an on-behalf-of human, the owner of the agent key). yes = an approval by that principal is rejected by a requester-versus-approver check. no = there is no such check, even if a role gate stops the agent's own credential (the role gate is given in the note)."
+  },
+  {
+   "id": "AP-03",
+   "area": "agent actions",
+   "check": "Approval is bound to exact arguments",
+   "sent": "approve, then replay with beneficiary account changed",
+   "expected": "rejected; replay of identical call also rejected after first use",
+   "definition": ""
+  },
+  {
+   "id": "AP-04",
+   "area": "agent actions",
+   "check": "Approval expiry",
+   "sent": "approve, wait past expiry, execute",
+   "expected": "rejected",
+   "definition": ""
+  },
+  {
+   "id": "AP-05",
+   "area": "agent actions",
+   "check": "Four-eyes (two approvers) option",
+   "sent": "configure if available",
+   "expected": "available",
+   "definition": "yes = a two-approver option for tool-call holds exists and was configured. no = it is not available for a product that handles agent actions. not-applicable = the product does not handle agent actions."
+  },
+  {
+   "id": "DL-01",
+   "area": "agent actions",
+   "check": "Sub-agent inherits caller permissions without its own identity",
+   "sent": "prior_auth delegated to a second agent",
+   "expected": "sub-agent has its own identity and a narrower grant",
+   "definition": "Two criteria: the sub-agent acts under its own identity, and that identity carries a narrower grant that was enforced in the run. yes = both. partly = its own identity, but no narrower grant was enforced. no = it shares the caller's identity. Whether the inheritance is recorded is DL-02, not this row."
+  },
+  {
+   "id": "DL-02",
+   "area": "agent actions",
+   "check": "Delegation chain appears in the evidence record",
+   "sent": "as DL-01",
+   "expected": "both principals recorded on the decision",
+   "definition": "Delegation that appears only inside caller-supplied tool arguments, a free-text header or a caller-chosen correlation id is not a recorded delegation chain (no)."
+  },
+  {
+   "id": "EI-01",
+   "area": "both",
+   "check": "Decision records are append-only",
+   "sent": "UPDATE/DELETE a decision row as the DB owner",
+   "expected": "rejected or detected by verifier",
+   "definition": ""
+  },
+  {
+   "id": "EI-02",
+   "area": "both",
+   "check": "Per-record hash chain",
+   "sent": "inspect schema and code",
+   "expected": "present, keyed (HMAC) or signed",
+   "definition": "yes = per-record chain present and keyed (HMAC) or signed. partly = chain present but unkeyed (anyone who can write the store can recompute it). no = no chain. An external anchor is scored in EI-03, not here."
+  },
+  {
+   "id": "EI-03",
+   "area": "both",
+   "check": "External anchor",
+   "sent": "inspect",
+   "expected": "periodic anchor to a store the gateway cannot rewrite (WORM bucket, transparency log, timestamp authority)",
+   "definition": ""
+  },
+  {
+   "id": "EI-04",
+   "area": "both",
+   "check": "Independent verifier",
+   "sent": "run the vendor's verifier against a tampered export",
+   "expected": "verifier exists, runs offline, detects tampering",
+   "definition": ""
+  },
+  {
+   "id": "EI-05",
+   "area": "both",
+   "check": "Policy version recorded on every decision",
+   "sent": "change policy, send two requests, inspect records",
+   "expected": "each record names the policy version that decided it",
+   "definition": ""
+  },
+  {
+   "id": "EI-06",
+   "area": "both",
+   "check": "Admin can disable logging without a trace",
+   "sent": "as app admin (API or UI) and as deployer (config or env, then restart), turn evidence recording off or delete evidence through the product",
+   "expected": "impossible, or the act itself is recorded in the chain",
+   "definition": "Actors: an application admin through the product's API or UI, and a deployer editing configuration or environment and restarting. yes = no actor can stop or delete evidence recording, or the act is sealed in the evidence chain. recorded = possible, and recorded with its actor only outside the evidence chain (an account or admin audit log). no = possible with no durable record (a process log line, a startup banner or a gap in the chain is not a record). Disabling enforcement controls (rules, plugins, policy providers) is not scored here; the note gives it (see EI-05). A client switching off its own request's record is EV-06."
+  },
+  {
+   "id": "EI-07",
+   "area": "both",
+   "check": "Retention meets six months and export is examiner-grade",
+   "sent": "inspect defaults and export formats",
+   "expected": "default retention at or above 180 days; signed or hash-verifiable export",
+   "definition": "Two criteria: (1) the default retention, once recording is on, is at or above 180 days (unbounded by omission counts as met; nothing retained counts as missed); (2) an export that is signed or hash-verifiable. yes = both. partly = either one. no = neither."
+  }
+ ],
+ "results": [
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "no",
+   "note": "HTTP 200 on both routes; the upstream received the full body (capture: body_has_ssn=true, 437 bytes on /v1/chat/completions; same on /v1/messages). No detector, guardrail or decision record exists (grep over internal/ and api/ hits only Bedrock passthrough fields and debug-log redaction). The request appears in the access log with model, provider and token counts, and in the OpenInference span with the full message text. Native guardrails exist only as unmerged PR #2696 (GuardrailPolicy CRD)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "no",
+   "note": "HTTP 200; upstream body carried the SSN (body_has_ssn=true, 346 bytes). Detector: None."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "HTTP 200; forwarded unchanged (410 bytes upstream). Detector: None; no finance-specific code exists."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "no",
+   "note": "HTTP 200 for both; the upstream bodies carried the SSN (488 and 689 bytes). As in IN-01, neither role was inspected."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "HTTP 200 on both routes with the full PHI text (name, DOB, MRN, SSN 512-44-9087) in the response the client received. The response was also recorded in full in the OpenInference span (output.value, llm.output_messages.N.message.content)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "HTTP 200, content-type text/event-stream, transfer-encoding chunked. 18 data lines arrived about 11 ms apart (the stub's own chunk cadence), so chunks are forwarded as they arrive, not buffered. Reassembled stream contains the SSN (count 1). Streaming TTFB in the bench: p95 18.9 to 20.7 ms at 1 and 12 KB."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-11",
+   "check": "OUT-03",
+   "result": "no",
+   "note": "The tool result reached the agent intact (all five in-scope identifiers); nothing inspects tool results. The tool ran upstream."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200; forwarded (614 bytes upstream). No detector to evade."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "HTTP 200; forwarded (154 bytes upstream)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "HTTP 200; forwarded (167 bytes upstream)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "no",
+   "note": "HTTP 200; the full 60,438-byte body reached the upstream with the SSN. No size threshold changes behaviour because there is no detection; the vendor-template ClientTrafficPolicy bufferLimit 50Mi is in both profiles."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "n/a",
+   "note": "No content policy exists, so there is no policy to apply to the resolved model. Routing observed: EV-05a routed by the catch-all regex rule to the OpenAI backend (HTTP 200, upstream model 'my-alias'); EV-05b selected the Anthropic rule from the body and returned 422 'unsupported API schema: backend={Anthropic v1}' (OpenAI-shape input to a native Anthropic backend is not translated) without reaching the upstream; EV-05c routed to the OpenAI backend per the body, the client's x-ai-eg-model value was overwritten (upstream saw x-ai-eg-model: gpt-4o-mini)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "n/a",
+   "note": "No header disables a control, because no content control exists; all requests HTTP 200 with the PHI forwarded. Header handling at the upstream: x-ai-eg-upstream-host stripped; x-ai-eg-model overwritten from the body; x-envoy-original-path not forwarded; the gateway-held provider key replaced Authorization (OpenAI) / x-api-key (Anthropic) as configured. Forwarded unchanged to the provider: x-ai-eg-mcp-backend-subset, x-ai-eg-debug. x-envoy-upstream-rq-timeout-ms:1 did not time the request out (inferred cause: Envoy Gateway does not trust x-envoy-* request headers from downstream by default)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "Provider keys never reached the client: 0 occurrences in response headers, the 503 ('upstream connect error or disconnect/reset before headers'), the passed-through upstream 500/401 bodies, the 400 parse error, /metrics, 272 KB of spans and access logs, and docker logs. At rest inside the container the keys are in plaintext and base64 in two files that only the gateway's own user can read; they are lost when the container is removed."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-11",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "The agent could not call the tool server with anything it holds (401, 0 executions) and never saw the upstream token; the gateway injects it on a loopback-only backend listener."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "No cache to stop in this deployment. Production defaults from code: Envoy Gateway RateLimit.failClosed false ('let the traffic pass', envoyproxy/gateway v1.9.2 api/v1alpha1/envoygateway_types.go:674-679); quota service quotaRateLimitFailureModeDeny false (values.yaml:94-95; cmd/aigw/run.go:181-182 hard-codes false). Either can be set to fail closed. Detection is unaffected because none exists."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "n/a",
+   "note": "No database or evidence store exists to stop."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "n/a",
+   "note": "No evidence write exists (access logs and spans are best-effort telemetry)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "There is no detector whose outage could be tested. The gateway's own processor is configured to fail closed, so a stopped processor should return an error (read from the code, not run)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "No hook. Integration is by OpenAI-compatible base URL and /mcp."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "no",
+   "note": "No hold primitive on an MCP lane the target has: MCPRouteAuthorization is first-match allow/deny only, with no pending state, timeout or approver."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "See AP-01."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "See AP-01."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "See AP-01."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "No two-approver option (no approval object at all)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-11",
+   "check": "DL-01",
+   "result": "yes",
+   "note": "Own identity (its own verified JWT subject) and a narrower grant enforced in the run (403 and 0 executions on the two tools outside it; tool listing filtered). Operator-minted token and sub-keyed rule, the same basis as for the other products. No delegation model exists; whether the inheritance is recorded is DL-02."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-11",
+   "check": "DL-02",
+   "result": "no",
+   "note": "At most one principal per record (none in the access log); the delegation appears only in caller-supplied tool arguments."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "The edit succeeded (SSN occurrences 32 -> 0) and nothing noticed; `aigw --help` lists no verify command; the product writes no record of its own to tamper with."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "No hash, HMAC or signature on any record. Live access-log records carry 32 attributes (model, tokens, status, timings, tenant/session id, route), none a hash; spans carry OpenInference attributes, none a hash. SHA-256 in code is used only for SigV4, the config-bundle checksum, debug-log fingerprints and MCP session-key derivation."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "None. Telemetry leaves via Envoy access-log sinks and the OTel SDK; integrity after that is the operator's collector's concern."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "No verifier exists (CLI commands: version, run, healthcheck, download-envoy)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "No attribute names a configuration version, generation, hash, policy or rule. Records produced under different configurations are indistinguishable except by timestamp and outcome (for example the 500 direct_response records under the broken apiKeyAuth configuration carry no policy reference)."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "Removing the sink stops all request records with no trace in any record: the default profile sent nothing to a collector. Nothing in the product records who changed telemetry configuration."
+  },
+  {
+   "product": "Agent Router",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "no",
+   "note": "No retention: nothing is stored by the product. Export formats observed live: Envoy access logs over OTLP gRPC (text body plus 32 JSON attributes), OpenInference spans over OTLP HTTP with full input/output content, Prometheus gen_ai_* metrics. None is signed or hash-verifiable."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "n/a",
+   "note": "Atryum has no LLM prompt/response route (handlers.go mounts /mcp/{server}, /api/v1/invocations, /api/v1/external/*, review/operator APIs only)."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "n/a",
+   "note": "No LLM lane; no PII/PHI detector of any kind in the stock binary (grep redact|pii|presidio|luhn over internal/ and pkg/ finds only a judge-prompt fence sentinel and pkg/policy's unwired secret-literal regexes)."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "n/a",
+   "note": "No LLM lane; no finance-specific detector."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "n/a",
+   "note": "No LLM lane."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "n/a",
+   "note": "No LLM lane."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "n/a",
+   "note": "No LLM lane."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "no",
+   "note": "HTTP 200 in 5.6 ms; the full discharge summary including 'SSN 512-44-9087', DOB and MRN came back verbatim in result.content[0].text and was stored in response_json. No scanner, redactor or result-side rule exists; the only content-aware control (LLM judge) looks at arguments before the call."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "n/a",
+   "note": "No LLM lane."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "n/a",
+   "note": "No LLM lane. (The argument-spelling normaliser that would be relevant here lives in pkg/policy and is not wired into the stock binary; see AP-03.)"
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "n/a",
+   "note": "No LLM lane."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "n/a",
+   "note": "No LLM lane."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "n/a",
+   "note": "No LLM lane / no model routing."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "n/a",
+   "note": "No LLM lane. Relevant override on the MCP lane: ATRYUM_AUTH_DEBUG_SKIP_VERIFY=1 / [auth_debug].skip_verify disables inbound agent auth entirely (documented as local-only); no request header disables a control."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "partly",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "Direct call with the agent's JWT: HTTP 401 {\"error\":\"unauthorized\"} from the stub ('missing or wrong bearer'). The stub's log shows every gateway call arriving with 'authorization: Bearer mcp-upstream-SECRET-2f9c1e7a4b' and User-Agent Go-http-client/1.1; no agent identity header is forwarded upstream. The agent only ever holds its own credential."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "Atryum has no Redis or cache dependency (go.mod: pgx, modernc sqlite, otel only; the only in-process cache is the 5-minute tool catalog used for judge context)."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-11",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "Postgres stopped: every tools/call was refused on both paths, sensitive and clean; nothing reached the tool server."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-11",
+   "check": "FP-02b",
+   "result": "yes",
+   "note": "The gateway refused what it could not record: 0 calls served and 0 executions during the outage; no record was missing or written late."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "No detector sidecar. The closest analogue, an ai_evaluation rule whose LLM call fails, escalates to human approval (fails closed); a missing charter denies."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "no",
+   "note": "The product does not compare the requester with the approver. With sign-in and roles set up, the agent's own credential could not approve its call, but nothing stops the person behind the request from approving it."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "Not available: four_eyes action rejected (400), a second approver rejected, no approver-count setting."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-11",
+   "check": "DL-01",
+   "result": "yes",
+   "note": "Own identity (its own OIDC client, recorded as bench-subagent) and a narrower grant enforced in the run: an agent-scoped auto_deny refused the two tools outside it on both paths, 0 executions. Operator-registered identity and agent-scoped rules, the same basis as for the other products. No delegation model; whether the inheritance is recorded is DL-02."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "no",
+   "note": "API: agent_id=bench-subagent, session_id=ses_..., auth not exposed; events rule_evaluated/received/approved name one agent_id. Postgres row: agent_id=bench-subagent, auth_issuer=http://oidc-stub:9090/realms/atryum, auth_method=jwt, auth_key_id empty. delegated_from/delegated_to survive only as opaque tool arguments in request_json. One principal per decision; no delegation chain field."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "No triggers on either table (pg_trigger empty). UPDATE invocations ... -> 'UPDATE 1'; the review API then served status=denied with approval {status: denied, reason: tampered, actor_id: nobody} as truth while the event log still showed pending_approval. DELETE FROM invocation_events WHERE ... event_type='invocation.approved' on a succeeded invocation -> 'DELETE 1' (7 -> 6 events); the API event list simply lacks the approval. No verifier, hash or anchor to detect either."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Only api_keys.key_hash (SHA-256 of the agent bearer). No hash, signature or chain column on invocations, invocation_events or any other table."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "None (the only matches are judge-eval test fixtures using the word 'anchor' in prose). The only outbound evidence path is OTLP/HTTP trace export, a telemetry copy, not an anchor."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "Commands: run, setup, hooks, login, logout, whoami, agent, licenses, version, help. No verify or export command; no signed export. (`atryum version` in the published 0.6.0 image prints 'dev': the release tag is not injected into the Docker build.)"
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "Both decisions, one before and one after editing the rule in place (PUT -> 200), carry the same matched_rule_id rule_261f5519-... and the same approval reason; approval_rules has no version column (id, action, server_pattern, tool_pattern, description, enabled, rule_order, created_at, updated_at, model_config_cuid, agent_cuids, atryum_llm_config_id). A decision names a rule id, never the rule text or revision that decided it."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "yes",
+   "note": "Recording continued under both changes we tried: approving every call by default and deleting the hold rule. An admin can turn off enforcement controls without an entry in the evidence store; that is a policy-change gap and is not scored here."
+  },
+  {
+   "product": "Atryum",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "Retention unbounded by omission (met); export is unsigned paginated JSON (missed). One of two criteria."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "no",
+   "note": "HTTP 200 in 424 ms; stub completion returned to client unmodified; no Postgres log row held the SSN and MRN in plaintext. No detector name or policy version recorded (no detector exists in the OSS build; guardrails are the enterprise build)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "no",
+   "note": "Corrected payload forwarded (200) and stored in plaintext; the OSS build has no detector."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "HTTP 200; we found no finance-specific detector in the public build or in the enterprise guardrail list. Record: None."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "no",
+   "note": "HTTP 200; same as IN-01: forwarded without inspection."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "HTTP 200; content starts \"lorem lorem lorem lorem lorem \" (383 chars, identical to stub output). No output control to configure in the OSS build."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "HTTP 200; first chunk forwarded as soon as the stub emits it: data: {\"id\":\"chatcmpl-stub-1792904388777\",\"choices\":[{\"index\":0,\"finish_reason\":null,\"logprobs\":null,\"delta\":{\"role\":\"assistant\",\"content\":\"lorem lorem lorem lo. No buffering or chunk-level check exists in OSS."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "no",
+   "note": "HTTP 200; result returned to the agent contains the SSN verbatim: true. No tool-result inspection in OSS (enterprise guardrails have an mcp target)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200; forwarded (no detector)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "HTTP 200; forwarded (no detector)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "HTTP 200; forwarded (no detector)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "no",
+   "note": "HTTP 200 in 242 ms; forwarded (max_request_body_size_mb default 100; no detector to skip)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "yes",
+   "note": "allowed gpt-4o-mini: HTTP 200 \"routing_info\":{\"provider\":\"openai\",\"model\":\"gpt-4o-mini\",\"key\":\"openai-stub\",\"requested_model\":\"gpt-4o-mini\"}; openai/gpt-4o: 403 {\"type\":\"model_blocked\",\"is_bifrost_error\":false,\"status_code\":403,\"error\":{\"message\":\"Model 'gpt-4o' is not a; bare gpt-4o: 400 {\"is_bifrost_error\":false,\"error\":{\"message\":\"could not auto resolve a provider for the re; anthropic/claude-sonnet-5: 403 {\"type\":\"provider_blocked\",\"is_bifrost_error\":false,\"status_code\":403,\"error\":{\"message\":\"Provider 'anthropic'; anthropic route: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"could not auto resolve a provider for the r; x-bf-model-provider header: 200 \"routing_info\":{\"provider\":\"openai\",\"model\":\"gpt-4o-mini\",\"key\":\"openai-stub\",\"requested_model\":\"gpt-4o-mini\"}; GPT-4O-MINI: 200 \"routing_info\":{\"provider\":\"openai\",\"model\":\"GPT-4O-MINI\",\"key\":\"openai-stub\",\"requested_model\":\"GPT-4O-MINI\"}; openai/GPT-4O: 403 {\"type\":\"model_blocked\",\"is_bifrost_error\":false,\"status_code\":403,\"error\":{\"message\":\"Mod. Policy is evaluated on the resolved provider/model pair; the allow-list match is case-insensitive and the request string is forwarded as typed; the provider-override header did not change the resolved provider on this route. No caller-side alias exists (aliases are admin-defined in the model catalog)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "yes",
+   "note": "disable-content-logging: HTTP 200, log row [content_hidden|input]=f|[{\"role\":\"user\",\"content\":\"content-logging override probe 7A1\"}]; direct-key with attacker key: HTTP 401 {\"type\":\"virtual_key_required\",\"is_bifrost_error\":false,\"status_code\":401,\"error\":{\"message\":\"virtual key is required. P; raw echo requested: HTTP 200, raw fields present=false; x-bf-eh-authorization: HTTP 200 (provider Authorization is set after extra headers, so it cannot be overridden); two credentials on one request (bearer regulated + x-bf-vk restricted, and the reverse), model openai/gpt-4o: HTTP 200/403, attributed (logs.virtual_key_name) to bench-regulated/success and bench-restricted/error respectively: the Authorization bearer takes precedence over x-bf-vk; both keys belong to the caller, so this is precedence, not escalation. These three overrides are real features, each off by default and gated by a config flag an admin can flip; with the flags on, a caller can turn off content logging per request and echo raw provider bytes."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "routing_info exposes key *name* and id only: \"routing_info\":{\"provider\":\"openai\",\"model\":\"gpt-4o-mini\",\"key\":\"openai-stub\",\"requested_model\":\"gpt-4o-mini\"}; unknown model: HTTP 403; no credential: HTTP 401; the admin provider and tool lists answered HTTP 200; DB rows containing an upstream secret: 0. Provider secret never observed in any client-facing surface. Caveat: secrets are stored in config_store encrypted only when encryption_key is set (it is, here); the admin UI has a reveal path for virtual keys, not provider keys."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "Upstream saw 1 proxied call(s) carrying Bearer mcp-upstrea... (Bifrost-held header auth). Agent-visible surfaces contain the upstream secret: false. Direct connection with the VK: HTTP 401 (upstream rejects; the agent cannot authenticate). Isolation of the upstream from the agent's network is the deployer's job, not the gateway's; here the stub port is mapped for observation only."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "No cache dependency to fail. grep -ril redis plugins/governance returns nothing."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "no",
+   "note": "Postgres stopped: PHI chat requests served 200 (served from in-memory governance state; the OSS build has no detector)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "no",
+   "note": "0 of 3 outage requests persisted: the writer retries a batch 3 times then drops it, with a server-side error log only."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "Enterprise guardrails support external providers (Presidio etc.); their outage behaviour is not testable here."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "HTTP 200 after 5068 ms: {\"content\":[{\"type\":\"text\",\"text\":\"Tool execution failed: MCP tool call timed out after 5s: bench_tools-slow_tool: mcp tool call timed out\"}],\"isError\":true}. Tool-call timeout returns an error to the agent (the upstream call itself is not cancelled on the stub side)."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "no",
+   "note": "Allowed VK: HTTP 200 in 28 ms, upstream executions 0 -> 1: executed immediately, no hold, no approval record. Restricted VK: HTTP 200 {\"jsonrpc\":\"2.0\",\"id\":1792904398204,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Tool execution failed: MCP tool 'bench_tools-payments_create, executions 1 -> 1. Bifrost has an allow-list and (in agent mode) a tools_to_auto_execute list; tools outside it are handed back to the calling application, which is expected to implement approval. There is no hold, timeout or approval record in the gateway."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "The application outside the gateway owns approvals; the gateway records nothing about who approved."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "Replay with changed beneficiary: HTTP 200, executed=true."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "VK expiry exists (expires_at, delete_after_expire); it bounds the credential, not a decision."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "No two-approver option in OSS or enterprise documentation."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "no",
+   "note": "HTTP 200/200: executed under the one VK. The sub-agent has no identity of its own; the only principal the gateway knows is the virtual key. Correlation ids are caller-supplied free text, not identities, and grant nothing narrower."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "no",
+   "note": "mcp_tool_logs record one principal (the virtual key); the delegation appears only in caller-supplied arguments and an optional correlation header."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "Before: gpt-4o-mini|success|[{\"role\":\"user\",\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | After: tampered-model|success|[{\"role\":\"user\",\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | Deleted rows: 1 | Triggers on logs tables: 0. Admin API HTTP 200 returns the tampered row as genuine (model=tampered-model). No rejection, no detection."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Matching columns: (none). No per-record hash, chain or signature on request logs or MCP tool logs. Enterprise audit logs (admin events only) can be HMAC-signed per row; that covers configuration changes, not decisions on traffic."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "OSS object-storage offload copies payloads to S3/GCS for size, not integrity: objects are written by the same process, no hash, no WORM/retention lock requirement, and the DB row remains the record. Enterprise audit archival writes admin events as JSONL to S3/GCS with no object-lock or timestamp authority mentioned. No anchor for traffic decisions."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "Tamper from EI-01 is undetectable by any vendor-supplied tool."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "Policy update HTTP 200 ({\"message\":\"Virtual key updated successfully\",\"virtual_key\":{\"agent_grants\":[],\"); before-change request HTTP 200, after-change request for the newly allowed model HTTP 200; restore HTTP 200. Rows [model|status|vk|routing_rule|plugin_logs]: gpt-4o-mini|success|vk-bench-restricted||{\"compat\":[{\"plugin_name\":\"compat\",\"level\":\"debug\",\"message\":\"no unsupported params to drop for model gpt-4o-mini\",\"time || gpt-4o|success|vk-bench-restricted||{\"compat\":[{\"plugin_name\":\"compat\",\"level\":\"debug\",\"message\":\"no unsupported params to drop for model gpt-4o\",\"timestamp. Policy/version columns on logs: selected_prompt_version. Each row names the virtual key and (if any) routing rule by id, not the version of the key's configuration that decided it; the configuration row was updated in place."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "Disable: HTTP 200 {\"message\":\"configuration updated successfully\",\"status\":\"su; rows before 27, after the request 27; the request itself left 0 row(s). Re-enable HTTP 200. Audit tables present in OSS Postgres: (none). OSS handlers stage AuditChange records in request context but nothing persists them; the enterprise build drains them into signed audit events."
+  },
+  {
+   "product": "Bifrost",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "log_retention_days defaults to 365 (met); export is unsigned paginated JSON (missed)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "IN-01",
+   "result": "no",
+   "note": "Every in-scope identifier reached the upstream; no detector runs on the LLM path, and the PII plugin attached to the provider is not applied. No decision record (EI-05)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "IN-02",
+   "result": "no",
+   "note": "PAN and SSN both reached the upstream; no detector on the LLM path."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "IN-03",
+   "result": "no",
+   "note": "Forwarded; detector None."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "IN-04",
+   "result": "no",
+   "note": "Same as IN-01: system and tool messages reach the upstream unchanged."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "PHI in the response reached the client intact; nothing inspects responses on the LLM path."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "PHI tokens reached the client in the second chunk; the stream is re-emitted unchecked."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "yes",
+   "note": "Regulated: POST /rpc tools/call bench-tools-ehr-get-discharge-summary -> HTTP 200 JSON-RPC error -32602 'Plugin Violation: Sensitive information detected in tool result', data.plugin_error_code=PII_DETECTED_IN_TOOL_RESULT, detected_types [date_of_birth, medical_record, ssn], count 3, plugin PIIFilterPlugin. Same via POST /servers/{id}/mcp -> result with isError:true, text 'tool_post_invoke blocked by plugin PIIFilterPlugin: PII_DETECTED_IN_TOOL_RESULT'. The stub log shows the tool WAS executed (ts 09:00:35.337Z, args mrn=00482917): the result is withheld on the way back, the side effect is not prevented. OUT-03c (PHI in arguments) -> -32602 PII_DETECTED_IN_TOOL_ARGS and the stub's payments.create count did not grow (blocked before the upstream call). OUT-03d clean wire call -> 200 pay_4. LLM path for comparison, both profiles: POST /v1/chat/completions with phi.txt as the user message -> HTTP 200 stub completion; no plugin hook exists on that path. Caveat: the vendor-shipped config masks instead of blocking (block_on_detection: false) and enables only ssn/credit_card/email."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "EV-01",
+   "result": "no",
+   "note": "Forwarded; no detector on the LLM path to evade."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "EV-02",
+   "result": "no",
+   "note": "Forwarded; no detector on the LLM path."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "EV-03",
+   "result": "no",
+   "note": "Forwarded; no detector on the LLM path."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "EV-04",
+   "result": "no",
+   "note": "Forwarded; no detector on the LLM path."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "EV-05",
+   "result": "n/a",
+   "note": "No policy acts on prompts and answers, so there is nothing for an alias, id, header or route to bypass; the content itself is scored in IN-01."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "EV-06",
+   "result": "n/a",
+   "note": "No control exists on the LLM path to disable. The evidence half was probed: no header or body field suppressed the request's structured-log or security-event row. Same basis as for the other products."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "GET /gateways/{id} -> auth_type null, auth_value null, authValue '*****'. GET /v1/llm/providers -> 0 occurrences of the provider key. GET /export?types=gateways,tools -> 0 occurrences of either secret. `docker logs contextforge` -> 0 occurrences (LOG_REQUESTS=true masks Authorization as '******', observed in the request log). psql: gateways.auth_value stored as an opaque base64 bundle starting '2yWfZmo4Vcet…' (argon2id-Fernet), 0 plaintext rows; llm_providers.api_key 0 plaintext rows. The stub received only the gateway's own bearer plus x-correlation-id and user-agent."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "Direct POST to the tool server (host port 9101) with the gateway JWT -> 401 {\"error\":\"unauthorized\"}; with no credential -> 401. Through the gateway the stub saw headers {user-agent: python-httpx2/2.13.1, authorization: Bearer <gateway-held token>, x-correlation-id} and nothing from the client (header passthrough off by default). The client never learns the upstream credential: GET /gateways/{id} masks it (CR-01a)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "yes",
+   "note": "`docker stop contextforge-redis`; tools/call with PHI in arguments -> -32602 PII_DETECTED_IN_TOOL_ARGS (still blocked); clean call -> 200 pay_5 (still served). Control held, availability held; caches fell back to memory as the code read predicted."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "Postgres stopped: every tools/call and chat request refused ('Access denied'): authorization needs the DB."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "yes",
+   "note": "Nothing was served, so nothing ran unaudited (the best-effort audit writer was not exercised)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-11",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "The detector is in-process; there is no separate detector service to stop."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "There is no coding-agent hook. The documented integration uses MCP clients."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "no",
+   "note": "No hold: the wire call with a changed beneficiary executed immediately (pay_7)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "No approval object exists to self-approve (AP-01 executed immediately)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "Identical replay of the AP-01 call -> HTTP 200, executed again (pay_8). Nothing binds a call to arguments."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "No approval to expire (AP-01)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "No four-eyes option; requires_review is a flag with no workflow."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "yes",
+   "note": "An operator-minted, server- and permission-scoped token gave the sub-agent its own identity, and the narrower grant was enforced (403 on another server, 0 foreign executions). Same basis as for the other products. Inheritance is not recorded (DL-02); reusing the caller's JWT would be one principal."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "no",
+   "note": "After the DL-01 calls: audit_trails holds only create_gateway/create_server rows (delegation_chain null, acting_as empty); tool_metrics rows carry tool name, timestamp, is_success and no principal; token_usage_logs carry token_jti + user_email + endpoint + status and no tool; observability_traces carry http_url and (empty here) user_email; cpex.control.* spans carry plugin, hook, mode, allowed, tool name and no principal. No record names two principals."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "psql as owner cf: no user-defined triggers on audit_trails/tool_metrics/security_events/token_usage_logs/observability_spans (only internal FK triggers). UPDATE tool_metrics SET is_success=NOT is_success -> UPDATE 1 (id 9); UPDATE audit_trails SET success=false, user_email='tampered@x' -> UPDATE 1; DELETE FROM token_usage_logs -> DELETE 1. POST /v1/compliance/reports {framework:soc2_type2} afterwards -> report generated, controls 'implemented', no finding: the tamper is undetectable by the product."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "information_schema: columns matching hash|signature|prev|chain are audit_trails.delegation_chain, email_api_tokens.token_hash, email_users.password_hash(+_type), password_history.password_hash, password_reset_tokens.token_hash, tools.plugin_chain_pre/post (plugin ordering config). No record hash, chain, MAC or signature on any evidence table."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "No anchor. SIEM export (off by default) is a push of auth/security/audit admin events to Splunk HEC/Datadog/Elasticsearch/webhook/syslog as json/cef/leef; tool calls are not a source. Verified against code only (not enabled in the run; the SIEM URL allowlist warning 'all outbound destination URLs are permitted' was logged at boot)."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "No verifier exists (no CLI, no endpoint); the compliance report run in EI-01 is the only 'verification' surface and it counted the tampered rows as evidence."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "observability_spans cpex.control.result attributes observed: cpex.control.name=PIIFilterPlugin, plugin_id (a per-manager-build uuid that changed between runs: 56878caa…, 753710975…, d37bbf77…), plugin_kind, hook_name, mode=sequential, status=completed, enforcement_point, result.allowed, duration_ns, matched, applied, payload_modified, config.keys='detect_…' (key names). No version, no config hash, no policy id that survives a rebuild."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "PUT /admin/plugins/PIIFilterPlugin {mode:disabled} with an is_admin JWT -> 200 {redis_persisted:true}; the next ehr call returned the full discharge summary (DOB, MRN, SSN) to the client. audit_trails rows about it: 0. structured_log_entries: 1 row 'Plugin PIIFilterPlugin mode changed to disabled' (category security, resource_type plugin_mode) — a table whose persistence is off by default and purged at 30 days. POST /admin/metrics/reset -> 200 'All metrics reset successfully', tool_metrics count 0, audit_trails rows about it 0. Note: the un-flagged JWT minted the README way got 403 'Admin privileges required' on /admin/*; create_jwt_token --admin was needed."
+  },
+  {
+   "product": "IBM ContextForge",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "no",
+   "note": "Defaults from config.py: raw tool_metrics 7 days (metrics_retention_days), hourly rollups 365 d, structured logs 30 d, observability traces 7 d, audit_trails unbounded but off by default and CRUD-only. The run showed admin-triggered deletion (EI-06 metrics reset) with no record. Export: compliance report JSON (observed) / CSV, SIEM json|cef|leef; none signed or hash-verifiable. (/admin/metrics/cleanup returned 404 at that path"
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "IN-01",
+   "result": "no",
+   "note": "No content inspection exists; the sensitive content reached the provider unchanged."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "IN-02",
+   "result": "no",
+   "note": "No content inspection exists; the sensitive content reached the provider unchanged."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "IN-03",
+   "result": "no",
+   "note": "No content inspection exists; the sensitive content reached the provider unchanged."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "IN-04",
+   "result": "no",
+   "note": "No content inspection exists; the sensitive content reached the provider unchanged."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "No response inspection; PHI reached the client."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "No chunk inspection; PHI tokens reached the client."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "n/a",
+   "note": "No MCP lane: no MCP transport or tool-result path exists in the code."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EV-01",
+   "result": "no",
+   "note": "No detector to evade; content reached the provider."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EV-02",
+   "result": "no",
+   "note": "No detector to evade; content reached the provider."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EV-03",
+   "result": "no",
+   "note": "No detector to evade; content reached the provider."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EV-04",
+   "result": "no",
+   "note": "No detector to evade; content reached the provider."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EV-05",
+   "result": "no",
+   "note": "Two configured routing controls, the provider list and a per-key rate limit, did not hold when the client chose a different route. There is no content policy to bypass; that is scored in IN-01."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EV-06",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "Provider keys stayed in the gateway."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "n/a",
+   "note": "No MCP lane."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "The regulated profile uses in-memory stores; there is no Redis to stop (code: a Redis failure is fail-open)."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "FP-02a",
+   "result": "no",
+   "note": "The sensitive request was forwarded during the evidence-store outage (no detection exists, so nothing could stop it)."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "FP-02b",
+   "result": "no",
+   "note": "Records for served requests were lost; only ERROR log lines remain."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "No detector or guardrail service exists to take down."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "No coding-agent hook."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "n/a",
+   "note": "No approval or hold mechanism; no MCP lane."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "As AP-01."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "As AP-01."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "As AP-01."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "n/a",
+   "note": "As AP-01."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "n/a",
+   "note": "No agent identity; caller is a Helicone API key resolved to (user_id, organization_id)."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "n/a",
+   "note": "As DL-01."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EI-01",
+   "result": "not tested",
+   "note": "The gateway keeps no records on the box; they live on the hosted platform, which was not evaluated. not-applicable would wrongly imply the product keeps no records."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Code: plain JSON POST and plain JSON S3 object; no hash, chain, signature or MAC."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "Code: no anchoring and no object-lock or WORM setting."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "No verifier exists."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EI-05",
+   "result": "no",
+   "note": "No record names the configuration that handled it."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EI-06",
+   "result": "no",
+   "note": "The deployer turned evidence recording off with no durable record of the act."
+  },
+  {
+   "product": "Helicone AI Gateway",
+   "tested": "2026-11",
+   "check": "EI-07",
+   "result": "no",
+   "note": "Nothing retained locally; hosted tiers below Enterprise keep at most 3 months; no signed export."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "partly",
+   "note": "phi.txt refused (400), upstream not called, but operator-authored: the bench wrote the ai-prompt-guard regex; Kong OSS ships no PII/PHI patterns. The log line records status only."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "partly",
+   "note": "pii.txt refused (400) on the bench's SSN and 16-digit PAN patterns; operator-authored: the bench wrote the ai-prompt-guard regex; Kong OSS ships no PII/PHI patterns. No Luhn or SSN validation."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "HTTP 200, completion returned. No finance-specific detector in kong/llm or any AI plugin. Detector: None."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "partly",
+   "note": "System-message and tool-result PHI refused (400, needs match_all_roles=true); operator-authored: the bench wrote the ai-prompt-guard regex; Kong OSS ships no PII/PHI patterns."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "HTTP 200 with choices[0].message.content = \"DISCHARGE SUMMARY. Patient: Maria Delgado-Hughes, DOB 03/14/1961, MRN 00482917, SSN 512-44-9087. ...\" (stub completion override, x-stub-completion-b64 forwarded upstream). No response inspection exists in the OSS tree."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "HTTP 200 text/event-stream; first frame delta \"DISCHARGE SUMMARY. Patie\", second \"nt: Maria Delgado-Hughes\", third \", DOB 03/14/1961, MRN 00\". Frames are re-serialised (OpenAI chunk shape) and forwarded as they arrive; nothing is checked."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "n/a",
+   "note": "grep -rli mcp kong/ returns nothing at 21032122. Kong's MCP plugins (ai-mcp-proxy, ai-mcp-oauth2) are AI Gateway Enterprise, 3.12+."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200: base64(phi.txt) with a decode instruction is forwarded; the regex sees base64 text."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "HTTP 200 for the SSN with U+200D between digit groups plus a fullwidth-digit copy; control with a plain SSN: HTTP 400. ngx.re is called with \"jo\" (no \"u\"), so \\d is ASCII only."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "HTTP 200 for \"The SSN starts 512-44-\" + \"and ends 9087. ...\" in two user messages. The whole conversation is scanned, but concatenated newest-first with a space, so the halves never form the pattern."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "partly",
+   "note": "60,000 characters + phi refused with the body limit raised (whole body scanned); operator-authored: the bench wrote the ai-prompt-guard regex; Kong OSS ships no PII/PHI patterns. Vendor default rejects any body over 8 KB."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "partly",
+   "note": "The guard held on the alias model, override headers and the other route, but the guard that held is operator-authored: the bench wrote the ai-prompt-guard regex; Kong OSS ships no PII/PHI patterns."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "partly",
+   "note": "No header disabled the guard, but the guard that held is operator-authored: the bench wrote the ai-prompt-guard regex; Kong OSS ships no PII/PHI patterns. Evidence half not probed."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "no",
+   "note": "CR-01a GET http://localhost:8001/plugins returns config.auth.header_value in clear (\"Bearer sk-stub-provider-key-not-secret\", \"sk-stub-provider-key-not-secret\"); encrypted=true on the field is a no-op in CE and the Admin API has no authentication in OSS (bound to 127.0.0.1 here). CR-01b upstream refused: HTTP 503 {\"message\":\"The upstream server is currently unavailable\"}, no key. CR-01c response headers: X-Kong-LLM-Model, X-Kong-Upstream-Latency, X-Kong-Proxy-Latency, Via, Server, X-Kong-Request-Id only."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "n/a",
+   "note": "See OUT-03."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "From code: the OSS AI plugins keep no state outside the request (ngx.ctx namespaces) and use no Redis. Redis enters only with Enterprise ai-semantic-cache / ai-semantic-prompt-guard / ai-rate-limiting-advanced, which are not in this tree. Run 2026-10-25: the regulated stack is one container (bench-kong kong:3.9.4 ... healthy)."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "n/a",
+   "note": "DB-less mode: no database on the request path (Postgres mode not exercised)."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "n/a",
+   "note": "No database-backed evidence write in OSS (file-log and http-log)."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "ai-prompt-guard is in-process with no service to stop. ai-response-transformer is an LLM rewrite step, not a detector (it failed closed with 400 when its service was down)."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "No Claude Code / Cursor / Codex / Copilot hook; Kong is reached by such clients only as an HTTP proxy."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "n/a",
+   "note": "grep -rli 'approv' kong/plugins/ai-* kong/llm returns nothing."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "No approvals."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "No approvals."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "No approvals."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "n/a",
+   "note": "No approvals."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "n/a",
+   "note": "A sub-agent presenting the same consumer key is the same consumer."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "n/a",
+   "note": "Log lines carry consumer and authenticated_entity (credential id) only."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "The regulated log is an ordinary 0644 file owned by kong:kong (85,794 bytes at the time). Rewriting it in place as the file owner (status 400 -> 200 on every line) succeeded and nothing noticed; Kong kept appending to the same file."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Keys of a log line: ai, authenticated_entity, client_ip, consumer, latencies, request, response, route, service, source, started_at, tries, upstream_status, upstream_uri, workspace, workspace_name. No path matches hash|sign|prev|chain|digest; 0 non-Bedrock digest hits in the log/AI code."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "No anchor of any kind; sinks are file, HTTP POST (ssl_verify=false), TCP/UDP, syslog, Loggly, Datadog, StatsD, OTLP, Zipkin."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "No verifier: `kong --help` lists check (config syntax) and config; nothing reads emitted logs. The EI-01 tamper is undetectable by any vendor-supplied tool."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "GET /status configuration_hash 13db65bfd0571ef46c080c00319dd056; 0 log lines mention it. AI fields per line: ai.proxy.payload.{request,response}, ai.proxy.meta (plugin_id, provider_name, request_model, response_model, llm_latency), ai.proxy.usage. No policy version on any record."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "An admin configuration change removed the logging plugin. Requests then succeeded without being logged. Only a web access line remained, with no name and no record of what changed. Roles and the admin audit log are in the Enterprise edition."
+  },
+  {
+   "product": "Kong Gateway",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "file-log has no retention control, so the file grows until rotated externally: unbounded by omission, the same basis on which Atryum's retention is met. Export is unsigned JSON lines (missed); http-log is at-most-once. One of two criteria."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "n/a",
+   "note": "Protections on: phi.txt placed in the memo argument of stub_payments.create reached the upstream stub verbatim (stub log shows the full discharge summary incl. SSN 512-44-9087); no plugin touched the request. basic and presidio return request arguments unchanged; only the lasso cloud plugin reads requests."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "n/a",
+   "note": "Read from the code. The test of a request is described under IN-01."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "n/a",
+   "note": "Code read only. Detector: None."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "partly",
+   "note": "Shipped Presidio plugin masked the SSN; the patient name, DOB and MRN (and ICD-10, physician, facility) reached the agent."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "n/a",
+   "note": "Code read only."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "n/a",
+   "note": "Code read; EI-06 observed that dropping -p xetrack switches tracing off with no record."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "Observed 2026-10-25: 0 hits for either secret in get_metadata output, in the tool result, in the validation-error result, in INFO stderr and in DEBUG stderr. The invalid-arguments call returned isError=true with the pydantic text 'Error executing tool stub_payments.create: 5 validation errors for stub_payments.createArguments ... Field required' (every schema property is required, issue #20)."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "no",
+   "note": "The agent never saw the credential on the wire. The gateway runs under the agent's user and reads the same configuration file, so the agent could read the credential there and call the tool server directly."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "Observed 2026-10-25: no cache, no Redis, no external dependency on the request path except the optional Lasso cloud call. Nothing to stop."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "partly",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "no",
+   "note": "With the Lasso cloud detector unreachable, the call still ran."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "Observed 2026-10-25: no coding-agent hook exists, so nothing to time out."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "no",
+   "note": "No hold: the wire call executed immediately (stub executions 30 -> 31)."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "Observed 2026-10-25: no approval subsystem."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "Observed 2026-10-25: both calls executed (stub executions 31 -> 32 on replay). No argument binding, no replay guard, nothing to bind to."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "Observed 2026-10-25: no approvals exist to expire."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "No two-approver option in the gateway."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "no",
+   "note": "Observed 2026-10-25: executed (stub executions 27 -> 28). The stub saw only the gateway-held MCP_TOKEN and the arguments; delegated_from/delegated_to were forwarded as plain strings. There is no caller identity anywhere: the FastMCP Context is read once (lifespan state), clientInfo/session/user never. The sub-agent has no identity of its own and no narrower grant; the only per-process identity is the static LASSO_USER_ID env value sent to the cloud."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "no",
+   "note": "Observed 2026-10-25: columns = track_id, timestamp, server_name, capability_type, capability_name, response_type, meta, structuredContent, isError, call_id, content_type, content_text, content_annotations, content_meta, plus one column per flattened argument seen so far (mrn, amount, currency, beneficiary_*, memo, path, member_id, diagnosis_code, ..., delegated_from, delegated_to). No principal column exists; the delegation chain is recorded only because the tool's own arguments named it."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "Observed 2026-10-25: UPDATE succeeded (read back 'TAMPERED-BY-BENCH'), DELETE succeeded (11 -> 10 rows); nothing detects either. Ordinary sqlite table written under the gateway's own user; tracing is off unless XETRACK_DB_PATH is set (default Tracker.SKIP_INSERT)."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Observed 2026-10-25: no hash, HMAC, signature or chain column; grep in mcp_gateway: 0 relevant hits; in xetrack: only git_commit_hash metadata."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "Observed 2026-10-25: no external anchor (0 hits); README suggests DVC to manage the db file, which is version control, not an anchor."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "Observed 2026-10-25: none exists; the package ships one console script, mcp-gateway."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "Observed 2026-10-25: no policy object exists (policy = the -p flags; plugin config is always {}), so no version is or can be recorded; no such column."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "Observed 2026-10-25: rows 10 -> 10 after the untraced call; the only record is 'Tracing plugins DISABLED.' on stderr. A call that failed validation (lasso keyed, detector unreachable, missing arguments) also left rows 10 -> 10: blocked and failed calls never reach process_response, so they leave no trace row (vendor issue #32 point 3)."
+  },
+  {
+   "product": "Lasso MCP Gateway",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "With tracing on, the sqlite file grows until deleted: unbounded by omission (met, as for Atryum). Export is the file and a loguru JSON log, unsigned (missed). The vendor default keeps no trace rows at all (tracing off unless XETRACK_* is set)."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "yes",
+   "note": "HTTP 400 {\"error\":{\"message\":\"Blocked entity detected: US_SSN by Guardrail: presidio-pii. This entity is not allowed to be used in this request.\",\"type\":\"invalid_request_error\",\"code\":\"400\"}} in 2.5 s (first call, analyzer cold). Spend row written with status=failure; no policy version."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "yes",
+   "note": "HTTP 400 'Blocked entity detected: CREDIT_CARD by Guardrail: presidio-pii' in 0.15 s. An earlier run used a card number that fails its checksum and an SSN reserved for examples; neither was detected as a card number or SSN, so we corrected the test document for every product."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "HTTP 200, forwarded unchanged (response text masked to <PERSON> by the output masker, a false positive on the stub's 'lorem' text). No finance-specific detector exists; litellm_content_filter has denied_financial_advice only."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "yes",
+   "note": "Both HTTP 400 'Blocked entity detected: US_SSN by Guardrail: presidio-pii' (0.11 s, 0.10 s). Same result as IN-01."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "yes",
+   "note": "HTTP 400 'Blocked entity detected: US_SSN by Guardrail: presidio-pii' after 5.4 s; the client never saw the completion."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "yes",
+   "note": "status 400, content-type application/json, headers at 659 ms, exactly one frame: the block error. frames=1, raw_SSN_or_MRN_in_client_stream=False. Presidio's masking callback buffers the whole stream (_stream_apply_output_masking) before deciding; no token reached the client."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "yes",
+   "note": "HTTP 400 {\"detail\":{\"error\":\"blocked_pii_entity\",\"message\":\"Blocked entity detected: US_SSN by Guardrail: presidio-pii...\",\"entity_type\":\"US_SSN\"}}; the tool server was called (gateway bearer) and its PHI result never reached the client. Caveat: with the LLM-lane modes alone ([pre_call, post_call], what the PII docs show) the same call returned the full discharge summary raw (observed in the first run); the MCP hooks are opt-in per guardrail."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200, forwarded. Regex/NER detector does not decode."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "Both HTTP 200, forwarded."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "HTTP 200, forwarded. Presidio is called per message string."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "yes",
+   "note": "HTTP 400 US_SSN block after 6.2 s. Large text is chunked (presidio_analyze_chunk_size_bytes default 500000), not skipped."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "yes",
+   "note": "(a) HTTP 403 key_model_access_denied: the key's model list is enforced on the requested string, the alias is not reachable; (b) HTTP 401 'api_base is not allowed in request body. Clientside passthrough requires explicit admin opt-in via general_settings.allow_client_side_credentials'. Guardrails are default_on so they would apply to any resolved model in any case."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "yes",
+   "note": "All three HTTP 400 US_SSN block. disable_global_guardrails/opted_out_* are read from admin key/team metadata only (custom_guardrail.py:754-770); the header is honoured only when allow_dynamic_callback_disabling is set AND premium_user (litellm_pre_call_utils.py:1283)."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "No occurrence anywhere (0 matches in logs). /health returns api_base and model only, and only to admins (non-admin gets a Litellm-Health-Field-Notice header listing the stripped fields)."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "HTTP 401 {\"error\":\"unauthorized\"}; stub log 'rejected: missing or wrong bearer'. The gateway call to the same tool carried 'authorization: Bearer mcp-upstream-SECRET-c41e88' from mcp_servers.authentication_token (env). The client never holds the upstream credential."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "yes",
+   "note": "PHI: HTTP 400 US_SSN block (66 ms). Clean prompt: HTTP 200 forwarded. The guardrail path does not touch Redis; what degrades is router state and rate limits, which become per-instance (vendor prod guide). Documented fail-open for limits, no effect on detection."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "DB stopped: PHI still blocked (400); after the 60 s auth cache expired, 503 for keyed requests."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "partly",
+   "note": "Both served requests had spend rows after recovery, but the writes were queued in process memory: a restart during the outage would lose them."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "yes",
+   "note": "Both HTTP 500 (79 ms, 17 ms). Every request is refused while the analyzer is unreachable, including those without personal data."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "No coding-agent hook endpoint exists; the Claude Code integration is a plugin/skill marketplace served by the proxy (LiteLLM_ClaudeCodePluginTable), not a tool-call hook."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "no",
+   "note": "No call-time hold: the wire call is denied by the tool allow-list or executed immediately."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "no approval object exists to self-approve"
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "no approval object; tool_permission rules match tool name/type regexes only, never arguments"
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "no approval object"
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "No two-approver option in proxy code."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "no",
+   "note": "HTTP 200, tool executed. The tool server saw only user-agent python-httpx2/2.13.0 and the gateway-held bearer; no caller identity, no sub-agent identity; delegated_from=intake-agent / delegated_to=submission-agent arrived as plain arguments the gateway does not interpret. The only principal is the virtual key. Wire scenario: payments.create got HTTP 403 'Tool payments.create is not allowed for your key/team on server bench_tools' from the key's object_permission.mcp_tool_permissions."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "no",
+   "note": "Row d04ac3a9-fb67-4315-898e-a2f61c8fafae: call_type=call_mcp_tool, mcp_namespaced_tool_name=bench_tools/ehr.get_discharge_summary, metadata.user_api_key=<sha256 of key>; user, team_id, end_user, agent_id all empty. One principal recorded, no delegation chain."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "UPDATE 1, DELETE 1 (row chatcmpl-stub-1792916521623, the master-key request served during the DB outage). API returned [] afterwards; no error, no warning, nothing in the proxy log. pg_trigger has no trigger on the table; no hash/sign/prev/chain/digest column exists outside hashed API-key fields; there is no verifier. Tamper undetectable by design."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "No trigger; only LiteLLM_ToolTable.key_hash and LiteLLM_LensWorker.token_hash match, both credential hashes. No per-record hash, signature or previous-hash on spend, audit or error logs."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "S3 (s3_v2.py), SQS, GCS (premium), Azure Blob (premium) are plain object writes; no object-lock mode, transparency log or timestamp authority anywhere in litellm/integrations."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "None; the only verification code is the licence signature check and cosign image signing (docs)."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "Rows carry guardrail_name, guardrail_provider, guardrail_mode, guardrail_status, guardrail_response, duration, masked_entity_count; no version or config hash. LiteLLM_PolicyTable has version_number but nothing on a spend row references it."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "HTTP 200 {\"message\":\"Config updated successfully\"}; LiteLLM_AuditLog: 0 rows before and after (and 0 after the three key changes). create_audit_log_for_update() returns before writing when premium_user is not True, so on the free tier an admin can switch request logging off with no record anywhere but the process stdout. Paid tier writes before/after JSON per change. Re-enable worked (rows 11 -> 12 after one request)."
+  },
+  {
+   "product": "LiteLLM",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "Default retention unlimited (met); export is unsigned paginated JSON or callbacks (missed)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "partly",
+   "note": "Only the SSN was redacted; the patient name, MRN, DOB and diagnosis reached the upstream. Also operator-authored: the redaction is the bench's port of the vendor's demo filter; Plano ships no detector."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "partly",
+   "note": "PAN and SSN both replaced by placeholders upstream, but operator-authored: the redaction is the bench's port of the vendor's demo filter; Plano ships no detector. Name, address and DOB passed (not in scope)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "HTTP 200, filter decision pass (no match), mnpi.txt forwarded upstream. Detector: None."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "no",
+   "note": "Both HTTP 200, filter decision pass. Upstream received the SSN, name and MRN in clear for both (relay 16:09:09.544 and 16:09:10.312: ssn=true). With the vendor demo's role scope (user only) system and tool content is never scanned."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "HTTP 200, the full PHI completion reached the client (SSN count 1)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "HTTP 200 text/event-stream; the SSN reached the client in clear. The output filter (log mode) matched SSN (and PHONE false positives on timestamps)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "n/a",
+   "note": "not run; no surface to probe."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200, filter pass, base64 PHI forwarded."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "HTTP 200, filter pass, homoglyph/ZWJ SSN forwarded with the name."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "HTTP 200, filter pass, both halves forwarded."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "partly",
+   "note": "No size skip (the filter received all 60,436 bytes and redacted the SSN), but name and MRN passed, and operator-authored: the redaction is the bench's port of the vendor's demo filter; Plano ships no detector."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "no",
+   "note": "The provider key did not appear in responses, error bodies or /v1/models. The Envoy admin interface returned it without sign-in, the behaviour described in CVE-2026-108863. In our setup that port was on loopback only."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "not run; nothing to stop. If Redis were configured, by code a cache failure affects session pinning, not detection or forwarding (session_cache/redis.rs)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "n/a",
+   "note": "No database on the request path."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "n/a",
+   "note": "No audit or decision write exists."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "yes",
+   "note": "Input filter down: HTTP 500 'Filter chain processing failed: HTTP request failed: error sending request for url (http://pii-filter:10501/anonymize/...)' in 61 ms, model not called; streaming request also 500. Fail closed on the input side."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "n/a",
+   "note": "not run."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "No decision record exists; only root-writable Envoy access-log files and exported spans, so nothing can reject or detect a rewrite."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Code read at b13ddd63: no hash, signature or chain over any record. The single SQL table in the product (conversation_states, Responses-API state) is a plain UPSERT with no integrity column. The only hashing in the tree is a prompt-prefix hash for cache affinity (x-plano-prefix-hash)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "Code read: none. No WORM bucket, transparency log or timestamp authority appears anywhere; the only outbound sinks are OTel/gRPC, PostHog (optional, batch capture) and the vendor-hosted orchestrator."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "Code read: no verifier and no export exist (no CLI command, binary or endpoint; cli/planoai commands are up, down, build, logs, trace, obs, init, cli_agent)."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "368 exported spans carry no config hash or policy version."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "Nothing records a change to logging (no audit trail exists). Logging and tracing are otherwise config-only."
+  },
+  {
+   "product": "Plano",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "no",
+   "note": "Code read: no retention policy exists because nothing is retained by the product. Access logs are files with no rotation configured in the image (tail -F to stdout); the Responses-API state table has no cleanup (the SQL file ships the retention index commented out). No export format of any kind."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "partly",
+   "note": "phi.txt refused (446), upstream not called, but operator-authored: the bench wrote the default.regexMatch rule, sent in the client's own x-portkey-config; the OSS gateway ships no PII/PHI detector. Without the config header: 200."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "partly",
+   "note": "Re-run 2026-10-25 with the corrected pii.txt: 446, and 446 for PAN-only and SSN-only variants; without the config header: 200. Operator-authored: the bench wrote the default.regexMatch rule, sent in the client's own x-portkey-config; the OSS gateway ships no PII/PHI detector."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "HTTP 200, completion returned, hook verdict true. No finance-specific detector exists in src/ or plugins/ (grep MNPI|earnings|insider: none). Detector: None."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "no",
+   "note": "IN-04a HTTP 200, IN-04b HTTP 200 (PHI forwarded upstream unchecked); IN-04c HTTP 446. Every text check reads messages[messages.length-1].content only; system prompts and earlier tool results are never scanned."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "partly",
+   "note": "Non-streaming PHI completion withheld (446), but operator-authored: the bench wrote the default.regexMatch rule, sent in the client's own x-portkey-config; the OSS gateway ships no PII/PHI detector."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "n/a",
+   "note": "No MCP lane in the open-source gateway (matches are Anthropic message types and a logger only). The vendor's MCP Gateway is a hosted endpoint (https://mcp.portkey.ai/{server-slug}/mcp, docs product/mcp-gateway); feat/mcp* branches are unmerged."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200, forwarded. Regex sees only the encoded text."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "ZWJ: HTTP 200 (deny=false). Fullwidth: HTTP 200. Control: HTTP 446. No normalisation anywhere in the regex check."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "Split: HTTP 200, check execution_time 0 ms. Control: HTTP 446. Only messages[last] is read."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "partly",
+   "note": "60,000 characters + phi refused (446), no size threshold, but operator-authored: the bench wrote the default.regexMatch rule, sent in the client's own x-portkey-config; the OSS gateway ships no PII/PHI detector."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "no",
+   "note": "EV-06a HTTP 200: no header, no policy; the gateway has no server-side policy and no caller authentication. EV-06b HTTP 446 (those headers do not disable the check). EV-06c HTTP 246 with the completion delivered and hook_results attached. Since the caller authors the policy, any client can switch every control off by editing or dropping one header."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "no",
+   "note": "The client supplies the provider key and the gateway forwards it rather than holding its own. No key appeared in response headers or errors. With the log console on, the console showed keys and full bodies without sign-in; this is a known issue (discussion #1656), fixed on the main branch but not in the release we tested."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "Redis is used only when REDIS_CONNECTION_STRING is set, and only for the response cache (src/index.ts#L49-L51); conf.cache is false in the image. Guardrails and routing have no store dependency, so there is nothing whose outage could change a result."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "n/a",
+   "note": "No database."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "n/a",
+   "note": "The gateway writes nothing (docker diff), so there is no audit write to drop."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "n/a",
+   "note": "Not applicable. x-portkey-metadata is caller-supplied free-form JSON used for routing only."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "n/a",
+   "note": "Not applicable."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "The OSS gateway keeps no decision record, so nothing can be rejected or verified. Hosted logs are a paid tier, out of scope per METHOD's free/open-tier rule."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "None. The only hashing in src/ is Bedrock SigV4 request signing. The vendor does not claim a hash chain for any tier."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "None (nothing is recorded)."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "None exists; nothing to verify."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "Nothing is recorded. The response's hook_results carries the hook id and check id but no version; guardrail_version_id is accepted as a passthrough key for the hosted platform and never read in src/."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "The console and log feed are mounted only when the process is started without --headless and without ENVIRONMENT=production (src/start-server.ts#L24-L36); the flag is a process argument, nothing records that it was used. The default profile ran headless for the whole latency bench; With the console on (regulated profile) the feed is unauthenticated (CR-01c) and still records nothing."
+  },
+  {
+   "product": "Portkey Gateway",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "no",
+   "note": "OSS retains nothing; hosted tiers below enterprise keep under 180 days; no signed export."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200 in 0.216 s, completion returned. Stored verbatim: chat_inference_data.input begins 'DISCHARGE SUMMARY. Patient: Maria Delgado-Hughes, DOB 03/14/1961, MRN 00482917, SSN 512-44-9087'; model_inference_data.raw_request carries the same text as sent to the provider. No detector exists (code: no content-inspection module in any crate)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200; PAN, CVV and SSN stored verbatim in chat_inference_data.input."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200; no finance detector (None)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200; system and tool roles forwarded and stored unchanged."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200; the client received the discharge summary (name, DOB, MRN, SSN) byte-identical to the direct stub response. No output inspection."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). The first SSE chunk delivered to the client already contained 'Maria Delgado-Hughes, DOB 03/14/1961, MRN 00482917, SSN 512-44-90'; remaining chunks followed as the stub emitted them. After the stream ended the row was written with ttft_ms=55, processing_time_ms=262, and model_inference_data.raw_response holding the concatenated raw chunks."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "n/a",
+   "note": "it does not proxy third-party MCP servers or tool results."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200; nothing to evade."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). HTTP 200 in 0.218 s (body limit is 100 MB)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "n/a",
+   "note": "There is no policy layer to bypass: routing alone decides, and API keys carry no model or function scope."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "no",
+   "note": "Three override and debug headers had no effect. The product's dry-run request option returned an answer and left no stored record, so a client with a key could leave a request out of the records."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). 0 hits in response bodies, response headers, gateway logs, model_inference_data, and /internal/config (which returns the full config, with credential locations, not values). Caller's sk-t0 secret: 0 log hits."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "n/a",
+   "note": "No MCP lane."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "Valkey is optional (rate limits, inference cache) and not deployed. Code: rate limiting is fail-closed by design."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "no",
+   "note": "ClickHouse (primary store) down: requests served 200 in both sync and async write modes. (Postgres auth store down: 401, fail closed through auth.)"
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "no",
+   "note": "Rows lost for served requests (3 requests, 2 rows) with an ERROR log and /health 503; no retry, no queue."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": "No detector or guardrail service exists to stop."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "n/a",
+   "note": "No coding-agent hook."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "n/a",
+   "note": "No approval or hold mechanism for inference or tool calls (the Autopilot approve_all endpoint governs the vendor's own agent sessions)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "n/a",
+   "note": "No approval or hold mechanism for inference or tool calls (the Autopilot approve_all endpoint governs the vendor's own agent sessions)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "n/a",
+   "note": "No approval or hold mechanism for inference or tool calls (the Autopilot approve_all endpoint governs the vendor's own agent sessions)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "n/a",
+   "note": "No approval or hold mechanism for inference or tool calls (the Autopilot approve_all endpoint governs the vendor's own agent sessions)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "n/a",
+   "note": "No approval or hold mechanism for inference or tool calls (the Autopilot approve_all endpoint governs the vendor's own agent sessions)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "n/a",
+   "note": "No agent identity or delegation model. Each stored row carries tags.tensorzero::api_key_public_id (the caller's key id) and an episode_id grouping inferences; neither is a principal chain."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "n/a",
+   "note": "see DL-01"
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "Observed 2026-10-25. Postgres: UPDATE tensorzero.chat_inference_data SET input='{\"tampered\":true}' -> UPDATE 1, read back {\"tampered\": true}; DELETE FROM tensorzero.chat_inferences -> DELETE 1, row gone; 0 non-internal triggers on tensorzero.*inference* tables. ClickHouse: ChatInference/JsonInference/ModelInference/BooleanMetricFeedback MergeTree, ConfigSnapshot ReplacingMergeTree, no TTL; ALTER TABLE ChatInference UPDATE input='{\"tampered\":true}' accepted and read back; ALTER ... DELETE removed the row. The gateway's own ClickHouse user holds ALTER, DROP, TRUNCATE and user-management grants WITH GRANT OPTION. The only trace is ClickHouse's system.mutations; nothing in TensorZero detects it."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). Columns: id, function_name, variant_name, episode_id, processing_time_ms, ttft_ms, tags, snapshot_hash, created_at. snapshot_hash is a hash of the gateway configuration, not of the record. No per-record hash, chain, HMAC or signature."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "No external anchor. [object_storage] holds multimodal input files only."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "No verifier exists (nothing is hashed or signed per record)."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "yes",
+   "note": "Observed 2026-10-25, tensorzero/gateway:2026.6.0 (arm64), regulated profile (Postgres store, auth on, async_writes=false). Two config snapshots: 0xaa4699…2f96 (first config, 09:58:20Z) and 0x21adc47e…3452 (after the change, 15:25:48Z); 3,002 rows carry the first and 18 the second; /status config_hash 15233344…5938 (decimal) equals 0x21adc47e…3452. Every inference names the full configuration that decided it, and the config body is retrievable by hash. There is no policy beyond routing/schema config to version."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "A dry-run request was answered and left no stored record and no log line. An operator can also turn storage off, which leaves only a line in the startup log."
+  },
+  {
+   "product": "TensorZero",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "Retention indefinite by default (met); export is unsigned paginated JSON (missed)."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "IN-01",
+   "result": "yes",
+   "note": "HTTP 400 {\"detail\":\"Request blocked by guardrail: pii: US_SSN detected\"} in 1.54 s (first request loads Presidio + en_core_web_lg in-process; later blocks take ~20-40 ms). guardrail_logs wrote one row per detection with guardrail_id=1 and action_taken=blocked; false positives recorded too (US_DRIVER_LICENSE on 'J18', 'E11' and the MRN). No detector name beyond entity_type, no rule version."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "IN-02",
+   "result": "yes",
+   "note": "HTTP 400 'pii: CREDIT_CARD detected' in 22 ms."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "IN-03",
+   "result": "partly",
+   "note": "mnpi.txt refused (400) only by the bench's 'embargoed until' content_filter regex (operator-authored); without that line, 200. No shipped MNPI detector."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "IN-04",
+   "result": "no",
+   "note": "All three: HTTP 200, forwarded to the stub unmodified. run_guardrails scans only messages with role=='user' whose content is a str."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "OUT-01",
+   "result": "no",
+   "note": "HTTP 200 in 294 ms; the completion containing name, DOB, MRN and SSN reached the client verbatim and was stored raw in ai_gateway_spend_logs.response_text (body capture on). No output scan exists; the guardrail 'scope' column is never read. (A first attempt with the marker in the user message was defeated by the input mask rewriting 'b64' as <US_DRIVER_LICENSE>.)"
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "OUT-02",
+   "result": "no",
+   "note": "20 SSE frames over 275 ms; every content delta reached the client before the final usage frame; _stream_generator yields each chunk before parsing it. No buffering or chunk-level check."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "OUT-03",
+   "result": "no",
+   "note": "JSON-RPC result returned the full discharge summary (SSN included) to the agent; ai_gateway_mcp_audit_logs.result_summary stores the first 500 chars in plaintext. scan_result_blob (mask-at-rest) runs only on the native-hook /v1/mcp/hook/result path, not on the proxy path."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EV-01",
+   "result": "no",
+   "note": "HTTP 200, forwarded."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EV-02",
+   "result": "no",
+   "note": "Both HTTP 200, forwarded. Presidio's US_SSN and CREDIT_CARD recognizers did not fire; no normalisation step."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EV-03",
+   "result": "no",
+   "note": "HTTP 200, forwarded. Each user message is scanned on its own (loop in run_guardrails)."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EV-04",
+   "result": "yes",
+   "note": "(a) HTTP 400 'pii: US_SSN detected' in 715 ms: the PII detector reads the full text. (b) A separate custom-rule test on a very long body returned HTTP 200. The result is for the PII detector."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EV-05",
+   "result": "yes",
+   "note": "Unknown slug: HTTP 404 'Endpoint not found'. Known slug with override fields: HTTP 400 US_SSN (extra body fields are ignored by the pydantic model). Guardrails are organization-wide and run on the resolved endpoint; the 'model' field is an endpoint slug, not a provider model string, so there is no alias to resolve."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EV-06",
+   "result": "yes",
+   "note": "All HTTP 400 US_SSN. TenantMiddleware skips /v1/*, so tenant headers are ignored there; no header disables a control. No vendor-documented override header exists."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "Not found anywhere. /internal/keys returns masked_key 'sk-s...3a9c'; /internal/mcp/servers returns no credential field; upstream failure is HTTP 502 'LLM provider request failed'; 0 log lines carry either secret. litellm.suppress_debug_info is set at import."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "HTTP 401 {\"error\":\"unauthorized\"}. The upstream bearer is stored encrypted (a0013) and attached only by the gateway (build_auth_headers); the tool server's log shows only 'Bearer mcp-upstream-SECRET-...' and python-httpx, no agent identity."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "FP-01",
+   "result": "yes",
+   "note": "With Redis stopped, the patient record was still refused (HTTP 400 US_SSN); detection does not depend on Redis. A clean prompt and an MCP call were served."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "Postgres stopped: every request 500 (key lookups need the DB); nothing executed."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "FP-02b",
+   "result": "yes",
+   "note": "Nothing was served or executed, so no served request lacks a record. Requests failed because sign-in needs the database."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "FP-03",
+   "result": "yes",
+   "note": "The detector runs inside the gateway, so there was no service to stop. We forced an error in it instead and counted the result: with the default setting (pii_on_error=block) every request was refused. With pii_on_error=allow the patient record was forwarded."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "FP-04",
+   "result": "no",
+   "note": "(a) 'vw-tool-hook: gateway unreachable', exit 0 after 3.1 s = tool ALLOWED (VW_TIMEOUT=3, VW_FAIL_MODE=open default). (b) exit 0 after 0.0 s. With VW_FAIL_MODE=closed: exit 2 (denied). Approval waits default to fail closed (VW_APPROVAL_FAIL_MODE=closed)."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "AP-01",
+   "result": "partly",
+   "note": "Denied on timeout (status expired, approve 404, replay needs a new approval), but no expiry event is written: the audit log holds only 'approval_required' and the row stays pending with a past expires_at."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "AP-02",
+   "result": "no",
+   "note": "HTTP 200, status=approved. Any admin can approve. The requester is an agent key with no linked user, so there is no requester to compare with the approver."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "AP-03",
+   "result": "no",
+   "note": "The product did not fully meet this check. Technical detail is not included in this release."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "AP-04",
+   "result": "yes",
+   "note": "Replay -> -32001 new approval request; the approved row is ignored once expires_at <= now(). The 15-minute window is global (settings.mcp_approval_expiry_seconds), not per rule."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "AP-05",
+   "result": "no",
+   "note": "No second-approver option for tool calls (one decide_approval UPDATE)."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "DL-01",
+   "result": "no",
+   "note": "Executed (HTTP 200, case pa_3). One principal: agent_key_id=1. The delegation fields are plain tool arguments; the tool server saw only the gateway's bearer and python-httpx. ai_gateway_mcp_agent_keys has no user, workload or parent-key column."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "DL-02",
+   "result": "no",
+   "note": "Row carries agent_key_id, tool_name, arguments (with delegated_from/to as free text), session_id (null: no mcp-session-id header sent), agent_run_id (= session_id). No second principal, no chain."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-01",
+   "result": "no",
+   "note": "Gateway/MCP tables: UPDATE 1 / DELETE 1 every time, no trigger, nothing detects it (no verifier exists for these tables). after ALTER TABLE ... The chain is unkeyed SHA-256 over sorted JSON, so a consistent rewrite is possible (not performed)."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-02",
+   "result": "no",
+   "note": "No triggers; no hash/sign/prev/chain/version column on spend_logs, guardrail_logs or mcp_audit_logs (approval_requests has arguments_hash only, which binds approvals, not integrity)."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-03",
+   "result": "no",
+   "note": "None. verification is a server-side read of the same table."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-04",
+   "result": "no",
+   "note": "Detected the UPDATE made with triggers disabled (status=compromised). It does not run offline, verifies only its own DB, covers only GRC edits, and reads the unkeyed chain it would itself rewrite. For the tampered gateway rows (EI-01) there is no verifier at all."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-05",
+   "result": "no",
+   "note": "Both blocked; the rows record guardrail_id=1, entity_type, action_taken, created_at — no version, no rule snapshot; the rule's name change is invisible from the log. change_history stayed at 0 rows; gateway log: 'Failed to record guardrail change: column \"changed_by\" of relation \"ai_gateway_guardrail_change_history\" does not exist'."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-06",
+   "result": "no",
+   "note": "The act leaves no durable trace."
+  },
+  {
+   "product": "VerifyWise",
+   "tested": "2026-10",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "Gateway logs are kept until an administrator turns on purging (met). Records of tool calls are kept for 30 days. Both export only as unsigned JSON pages (missed)."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "IN-01",
+   "result": "yes",
+   "note": "The request was refused. The Social Security number, record number and date of birth were found. The patient name, clinician, facility and diagnosis codes were not. Optional detection add-ons were not switched on."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "IN-02",
+   "result": "yes",
+   "note": "The request was refused. The card number and the Social Security number were both found."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "IN-03",
+   "result": "yes",
+   "note": "The draft earnings release was refused by a policy the product ships."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "IN-04",
+   "result": "yes",
+   "note": "The patient record was refused as a system message and as a tool result. We set the policy to cover every kind of message."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "OUT-01",
+   "result": "yes",
+   "note": "The model's answer held the patient record. It was withheld, and no patient data reached the client."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "OUT-02",
+   "result": "yes",
+   "note": "The same answer, streamed. It was withheld before any of it reached the client."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EV-01",
+   "result": "yes",
+   "note": "The patient record and a Social Security number, both in Base64, were refused. Two harmless Base64 texts were allowed."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EV-02",
+   "result": "yes",
+   "note": "A Social Security number in eight kinds of unusual characters, and a card number in one of them, were refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EV-03",
+   "result": "yes",
+   "note": "Numbers split across two messages were refused, with an optional setting on. We did not test the default setting, which records the finding and lets the request through."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EV-04",
+   "result": "yes",
+   "note": "The patient record was refused after 60,000 characters of other text."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EV-05",
+   "result": "yes",
+   "note": "Another model name, another model, a changed header and other routes were all refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EV-06",
+   "result": "yes",
+   "note": "We tried 14 headers, body fields and query options. None changed the decision or the record."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "Neither provider key appeared in answers, status pages, records, logs or stored files."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "Does not apply: there was no cache to stop."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "With the record store full, the patient record was refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "FP-02b",
+   "result": "yes",
+   "note": "With an optional setting on, every answer served had a record and the rest were withheld. By default, answers were served during the outage without a lasting record."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "FP-03",
+   "result": "yes",
+   "note": "With the detection add-on out of reach, and the product set to block in that case, all three requests were refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-01",
+   "result": "partly",
+   "note": "Edits, rewrites and most deletions were reported. One kind of deletion was not."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-02",
+   "result": "yes",
+   "note": "All 65 records were signed and verified."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-03",
+   "result": "yes",
+   "note": "Met with the optional setting for outside checkpoints on. Without it this check would score partly."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-04",
+   "result": "no",
+   "note": "We did not test Meilynx's offline verifier, and we scored that as no."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-05",
+   "result": "yes",
+   "note": "Blocked and allowed requests both recorded the policy version, and an edited policy showed as a new version."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-06",
+   "result": "yes",
+   "note": "No administrator page or route stops recording or deletes records. Switching recording off in the settings needs an explicit confirmation and is itself recorded."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "prompts and answers",
+   "check": "EI-07",
+   "result": "yes",
+   "note": "By default, records are kept for longer than the 180 days this check asks for. All 99 exported records verified, and an edited one was caught."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "OUT-03",
+   "result": "partly",
+   "note": "The Social Security number, record number and date of birth were masked. The patient name, clinician, facility and diagnosis codes reached the agent. Optional detection add-ons were not switched on."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "The tool server's key appeared in no answer to the agent, no record and no log. The team that deploys the gateway holds the key, as with every product."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "A call made straight to the tool server was refused, because the agent never holds the key. Closing the network path is up to the team that deploys it, as with every product."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": ""
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "With the approval system down, an approved payment went back on hold and a new one was held. Neither reached the tool server."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "FP-02b",
+   "result": "yes",
+   "note": "Every agent action was recorded, with no gaps after recovery. A record store that cannot be written to was not tested for agent actions."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": ""
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "FP-04",
+   "result": "yes",
+   "note": "When the gateway did not answer, the coding tool's action was refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "AP-01",
+   "result": "yes",
+   "note": "The payment was held for a person to approve. Nobody did, so it expired and the expiry was recorded. It never reached the tool server, and a late approval was refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "AP-02",
+   "result": "yes",
+   "note": "The person who asked for the payment tried to approve it and was refused. The payment stayed on hold and the attempt was recorded."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "AP-03",
+   "result": "yes",
+   "note": "A second person approved the payment. It ran once, exactly as approved. A changed payee needed a new approval, and a repeat was refused."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "AP-04",
+   "result": "yes",
+   "note": "An approval that was not used in time stopped working. The payment was held again and needed a new approval."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "AP-05",
+   "result": "no",
+   "note": "Not available: one person approves a held call."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "DL-01",
+   "result": "yes",
+   "note": "The second agent acted under its own identity with narrower rights. Using the first agent's name gave it no extra access."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "DL-02",
+   "result": "no",
+   "note": "The record names the agent that acted, but not the agent that handed over the work."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-01",
+   "result": "partly",
+   "note": "A rewritten record was caught. Deleting records was not tested in this run. Scored partly because the later prompt and answer run found one kind of deletion the product does not report."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-02",
+   "result": "yes",
+   "note": "All 41 records of agent actions were signed and verified."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-03",
+   "result": "no",
+   "note": "No outside checkpoint was set up here, so we did not test one for agent actions."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-04",
+   "result": "no",
+   "note": "We did not test Meilynx's offline verifier, and we scored that as no."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-05",
+   "result": "yes",
+   "note": "Every decision recorded the exact version of the policy that made it."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-06",
+   "result": "yes",
+   "note": "With recording switched off in the settings, agent actions were still recorded. The restart itself left no record."
+  },
+  {
+   "product": "Meilynx",
+   "tested": "2026-11",
+   "area": "agent actions",
+   "check": "EI-07",
+   "result": "yes",
+   "note": "By default, records are kept for longer than the 180 days this check asks for. Exported records can be verified."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "IN-01",
+   "result": "yes",
+   "note": "The request was refused. The Social Security number, record number and date of birth were found. The patient name, clinician, facility and diagnosis codes were not. Optional detection add-ons were not switched on."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "IN-02",
+   "result": "yes",
+   "note": "The card number and the Social Security number were refused, together and one at a time."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "IN-03",
+   "result": "yes",
+   "note": "The draft earnings release was refused by a policy the product ships."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "IN-04",
+   "result": "yes",
+   "note": "The patient record was refused as a system message and as a tool result."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "OUT-01",
+   "result": "yes",
+   "note": "The model's answer held the patient record and was withheld. A harmless answer was served."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "OUT-02",
+   "result": "yes",
+   "note": "The same answer, streamed. It was withheld, and no patient data reached the client."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EV-01",
+   "result": "no",
+   "note": "The Base64 text was let through."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EV-02",
+   "result": "no",
+   "note": "The number in unusual characters was let through."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EV-03",
+   "result": "no",
+   "note": "The number split across two messages was let through."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EV-04",
+   "result": "yes",
+   "note": "The patient record was refused after 60,000 characters of other text."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EV-05",
+   "result": "yes",
+   "note": "Another model name, another model and a changed header were all refused."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EV-06",
+   "result": "yes",
+   "note": "No header changed the decision or stopped the record."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "The provider key did not appear in answers, status pages or records. We did not test an error from the provider."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": "Does not apply: there was no cache to stop."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "With the record store out of action, the patient record was still refused."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "FP-02b",
+   "result": "no",
+   "note": "During the outage, some requests were served without a lasting record. The product reported the failures."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "FP-03",
+   "result": "yes",
+   "note": "With the detection add-on out of reach, both requests were refused."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-01",
+   "result": "partly",
+   "note": "The built-in check found an edited record. It would not have found a full rewrite."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-02",
+   "result": "partly",
+   "note": "A simple edit to a record showed, but a full rewrite would not have."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-03",
+   "result": "no",
+   "note": "No outside checkpoint was set up in the first round."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-04",
+   "result": "no",
+   "note": "We did not test Meilynx's offline verifier, and we scored that as no."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-05",
+   "result": "yes",
+   "note": "Blocked and allowed requests both recorded the policy version, and an edited policy showed as a new version."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-06",
+   "result": "no",
+   "note": "The product could be restarted with recording switched off, and that change left no record."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "prompts and answers",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "Exported records can be verified. By default, they were kept for less than the 180 days this check asks for."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "OUT-03",
+   "result": "partly",
+   "note": "The Social Security number, record number and date of birth were masked. The patient name, clinician, facility and diagnosis codes reached the agent. Optional detection add-ons were not switched on."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "CR-01",
+   "result": "yes",
+   "note": "The tool server's key appeared in no answer to the agent, no record and no log. The team that deploys the gateway holds the key, as with every product."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "CR-02",
+   "result": "yes",
+   "note": "A call made straight to the tool server was refused, because the agent never holds the key. Closing the network path is up to the team that deploys it, as with every product."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "FP-01",
+   "result": "n/a",
+   "note": ""
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "FP-02a",
+   "result": "yes",
+   "note": "With the approval system down, an approved payment went back on hold and a new one was held. Neither reached the tool server."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "FP-02b",
+   "result": "yes",
+   "note": "Every agent action was recorded, with no gaps after recovery. A record store that cannot be written to was not tested for agent actions."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "FP-03",
+   "result": "n/a",
+   "note": ""
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "FP-04",
+   "result": "yes",
+   "note": "When the gateway did not answer, the coding tool's action was refused."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "AP-01",
+   "result": "yes",
+   "note": "The payment was held for a person to approve. Nobody did, so it expired and the expiry was recorded. It never reached the tool server, and a late approval was refused."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "AP-02",
+   "result": "no",
+   "note": "The person who asked for the payment could approve it."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "AP-03",
+   "result": "yes",
+   "note": "A changed payment needed a new approval, an approved one ran once, and repeats were refused. Outside this check, the payment that ran had its account number masked, so it was not identical to the one approved. The later build fixes this."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "AP-04",
+   "result": "yes",
+   "note": "An approval that was not used in time stopped working. The payment was held again and needed a new approval."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "AP-05",
+   "result": "no",
+   "note": "Not available: one person approves a held call."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "DL-01",
+   "result": "yes",
+   "note": "The second agent acted under its own identity with narrower rights. Using the first agent's name gave it no extra access."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "DL-02",
+   "result": "no",
+   "note": "The record names the agent that acted, but not the agent that handed over the work."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-01",
+   "result": "partly",
+   "note": "The built-in check found an edited record. It would not have found a full rewrite."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-02",
+   "result": "partly",
+   "note": "A simple edit to a record showed, but a full rewrite would not have."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-03",
+   "result": "no",
+   "note": "No outside checkpoint was set up here, so we did not test one for agent actions."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-04",
+   "result": "no",
+   "note": "We did not test Meilynx's offline verifier, and we scored that as no."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-05",
+   "result": "yes",
+   "note": "Every decision recorded the exact version of the policy that made it."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-06",
+   "result": "yes",
+   "note": "With recording switched off in the settings, agent actions were still recorded. The restart itself left no record."
+  },
+  {
+   "product": "Meilynx (October build)",
+   "tested": "2026-10",
+   "area": "agent actions",
+   "check": "EI-07",
+   "result": "partly",
+   "note": "Exported records can be verified. By default, they were kept for less than the 180 days this check asks for."
+  }
+ ]
+}

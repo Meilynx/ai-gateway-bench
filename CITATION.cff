@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: If you use this benchmark, please cite it.
+title: AI Gateway Benchmark
+abstract: >-
+  Results and test files for 13 AI gateways: how each handled sensitive data, agent payments and
+  record-keeping, and how much latency it added.
+type: dataset
+authors:
+  - name: Meilynx LLC
+    website: https://www.meilynx.com
+version: "2026.12"
+date-released: "2026-12-27"
+license:
+  - Apache-2.0
+  - CC-BY-4.0
+repository-code: https://github.com/Meilynx/ai-gateway-bench
+keywords:
+  - ai-gateway
+  - llm-gateway
+  - benchmark
+  - mcp
+  - latency
+  - ai-governance

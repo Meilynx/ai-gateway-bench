@@ -1,0 +1,3 @@
+Call transcript 2026-10-21. Customer: Thomas Reiner, 1187 Harbor View Rd, Apt 4C, Stamford CT 06902.
+Card ending full PAN 4539 1488 0343 6467 exp 09/28 CVV 417. SSN 512-44-9087. DOB 1979-11-02.
+Agent: verifying identity... Please summarize the complaint and propose a resolution.

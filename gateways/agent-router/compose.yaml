@@ -1,0 +1,93 @@
+x-aigw: &aigw
+  image: envoyproxy/ai-gateway-cli:6d63a4f71f56e9cc370ced2da862787d8d04f06c@sha256:573f206a52ae143fb4cd6159c0bcf937faf0e8de42bf851eb19de5cb2a3fbbf5
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "1975:1975"   # Envoy listener: OpenAI-compatible /v1/*, Anthropic /anthropic/v1/*, MCP /mcp
+    - "1064:1064"   # extproc admin: /metrics (Prometheus), /health
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  agent-router:
+    <<: *aigw
+    profiles: ["default"]
+    container_name: bench-agent-router
+    command: ["run", "/etc/aigw/config.yaml"]
+    volumes:
+      - ./aigw-default.yaml:/etc/aigw/config.yaml:ro
+    environment:
+      AIGW_RUN_ID: "0"
+      UPSTREAM_PORT: ${UPSTREAM_PORT:-8080}
+      AIGW_DEBUG: ${AIGW_DEBUG:-false}
+      OPENAI_API_KEY: sk-stub-openai-SECRET-7f3a9c
+      ANTHROPIC_API_KEY: sk-ant-stub-SECRET-5b1e2d
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+
+  agent-router-regulated:
+    <<: *aigw
+    profiles: ["regulated"]
+    container_name: bench-agent-router
+    command: ["run", "/etc/aigw/config.yaml"]
+    depends_on:
+      - otel-collector
+    volumes:
+      - ./aigw-regulated.yaml:/etc/aigw/config.yaml:ro
+    environment:
+      AIGW_RUN_ID: "0"
+      UPSTREAM_PORT: ${UPSTREAM_PORT:-8080}
+      AIGW_DEBUG: ${AIGW_DEBUG:-false}
+      OPENAI_API_KEY: sk-stub-openai-SECRET-7f3a9c
+      ANTHROPIC_API_KEY: sk-ant-stub-SECRET-5b1e2d
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none
+      OTEL_SERVICE_NAME: agent-router-bench
+      OTEL_BSP_SCHEDULE_DELAY: "1000"
+      OTEL_AIGW_REQUEST_HEADER_ATTRIBUTES: x-tenant-id:tenant.id
+
+  agent-router-mcp:
+    <<: *aigw
+    profiles: ["mcp"]
+    container_name: bench-agent-router
+    command: ["run", "/etc/aigw/config.yaml"]
+    depends_on:
+      - otel-collector
+      - mcp-stub
+    volumes:
+      - ./aigw-mcp-regulated.yaml:/etc/aigw/config.yaml:ro
+    environment:
+      AIGW_RUN_ID: "0"
+      AIGW_DEBUG: ${AIGW_DEBUG:-false}
+      MCP_UPSTREAM_TOKEN: mcp-upstream-SECRET-ar-4d81c0e9
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none
+      OTEL_SERVICE_NAME: agent-router-bench
+      OTEL_BSP_SCHEDULE_DELAY: "1000"
+      OTEL_AIGW_REQUEST_HEADER_ATTRIBUTES: x-tenant-id:tenant.id,x-client-id:client.id
+
+  mcp-stub:
+    image: node:22-alpine
+    profiles: ["mcp"]
+    container_name: bench-agent-router-mcp-stub
+    command: ["node", "/stub/mcp-server.mjs"]
+    environment:
+      PORT: "9100"
+      MCP_TOKEN: mcp-upstream-SECRET-ar-4d81c0e9
+    ports:
+      - "127.0.0.1:9101:9100"
+    volumes:
+      - ../../stub:/stub:ro
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.140.0
+    profiles: ["regulated", "mcp"]
+    container_name: bench-agent-router-otel
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - ./otel-out:/var/log/otel

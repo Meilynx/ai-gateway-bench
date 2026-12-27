@@ -1,0 +1,38 @@
+[server]
+listen_addr = ":8080"
+public_base_url = "http://localhost:8110"
+database_path = "/data/atryum.db"
+database_url = ""
+log_level = "info"
+
+[backend]
+base_url = ""
+machine_key = ""
+machine_secret = ""
+api_key = ""
+api_secret = ""
+connection_timeout_seconds = 5
+
+[defaults]
+request_timeout_seconds = 30
+
+[policy]
+provider = "manual_approval"
+
+[api_key]
+key = ""
+secret = ""
+
+[otel]
+enabled = false
+
+[auth_debug]
+skip_verify = false
+
+[[upstreams]]
+name = "bench-tools"
+mode = "http"
+base_url = "http://mcp-stub:9100/mcp"
+timeout_seconds = 30
+enabled = true
+auth_token = "mcp-upstream-SECRET-2f9c1e7a4b"

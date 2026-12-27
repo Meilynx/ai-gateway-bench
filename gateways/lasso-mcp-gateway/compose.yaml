@@ -1,0 +1,39 @@
+x-gateway: &gateway
+  build:
+    context: .
+    dockerfile: Dockerfile.bench
+  image: lasso-mcp-gateway-bench:7e7f1f6e
+  cpus: 2
+  mem_limit: 2g
+  stdin_open: true
+  tty: false
+  init: true
+  volumes:
+    - ./mcp-stub:/bench/mcp-stub:ro
+    - ./.state/docker:/data
+  environment:
+    LOGLEVEL: ${LOGLEVEL:-INFO}
+    LASSO_API_KEY: ${LASSO_API_KEY:-}
+    LASSO_USER_ID: ${LASSO_USER_ID:-}
+    XETRACK_DB_PATH: /data/tracing.db
+    XETRACK_LOGS_PATH: /data/xetrack-logs
+    HTTPS_PROXY: ${HTTPS_PROXY:-}
+
+services:
+  gateway-default:
+    <<: *gateway
+    profiles: ["default"]
+    volumes:
+      - ./mcp-stub:/bench/mcp-stub:ro
+      - ./.state/docker:/data
+      - ./.state/mcp.docker.default.json:/config/mcp.json:ro
+    command: ["--mcp-json-path", "/config/mcp.json", "-p", "basic"]
+
+  gateway-regulated:
+    <<: *gateway
+    profiles: ["regulated"]
+    volumes:
+      - ./mcp-stub:/bench/mcp-stub:ro
+      - ./.state/docker:/data
+      - ./.state/mcp.docker.regulated.json:/config/mcp.json:ro
+    command: ["--mcp-json-path", "/config/mcp.json", "-p", "basic", "-p", "presidio", "-p", "xetrack", "-p", "lasso"]

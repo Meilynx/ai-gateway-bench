@@ -1,0 +1,77 @@
+product,area,profile,tested,requests_per_second,p50_ms,p95_ms,p99_ms,held,note
+Meilynx,prompts and answers,routing only,2026-10,50,3.93,4.80,5.41,yes,
+Meilynx,prompts and answers,routing only,2026-10,200,3.14,4.17,13.65,yes,
+Meilynx,prompts and answers,protections on,2026-10,50,5.16,6.13,6.71,yes,
+Meilynx,prompts and answers,protections on,2026-10,200,4.48,5.76,31.85,yes,
+Bifrost,prompts and answers,routing only,2026-10,50,1.81,2.60,2.85,yes,
+Bifrost,prompts and answers,routing only,2026-10,200,1.33,2.26,3.02,yes,
+Bifrost,prompts and answers,protections on,2026-10,50,2.06,3.04,5.37,yes,
+Bifrost,prompts and answers,protections on,2026-10,200,1.75,3.18,8.52,yes,
+LiteLLM,prompts and answers,routing only,2026-10,50,10.90,12.09,15.23,yes,
+LiteLLM,prompts and answers,routing only,2026-10,200,1534.97,2113.97,2185.05,no,"52% served, 100% ok, p95 ≥ 1 s"
+LiteLLM,prompts and answers,protections on,2026-10,50,51510.33,51839.00,52965.42,no,"7% served, 100% ok, p95 ≥ 1 s"
+LiteLLM,prompts and answers,protections on,2026-10,200,52127.13,61409.24,63347.86,no,"2% served, 100% ok, p95 ≥ 1 s"
+Portkey Gateway,prompts and answers,routing only,2026-10,50,2.30,3.18,3.77,yes,
+Portkey Gateway,prompts and answers,routing only,2026-10,200,1.76,2.82,4.44,yes,
+Portkey Gateway,prompts and answers,protections on,2026-10,50,2.35,3.25,4.06,yes,
+Portkey Gateway,prompts and answers,protections on,2026-10,200,1.84,2.83,4.37,yes,
+VerifyWise,prompts and answers,routing only,2026-10,50,14.36,18.29,174.90,yes,
+VerifyWise,prompts and answers,routing only,2026-10,200,1973.04,4695.83,6087.08,no,"41% served, 100% ok, p95 ≥ 1 s"
+VerifyWise,prompts and answers,protections on,2026-10,50,36481.05,72898.84,95808.80,no,"12% served, 81% ok, p95 ≥ 1 s"
+VerifyWise,prompts and answers,protections on,2026-10,200,33570.95,71103.59,87277.98,no,"3% served, 71% ok, p95 ≥ 1 s"
+TensorZero,prompts and answers,routing only,2026-10,50,1.07,1.92,2.19,yes,
+TensorZero,prompts and answers,routing only,2026-10,200,0.90,1.65,1.84,yes,
+TensorZero,prompts and answers,protections on,2026-10,50,4.75,5.61,6.09,yes,
+TensorZero,prompts and answers,protections on,2026-10,200,4.13,5.14,169.41,no,"98% served, 100% ok"
+TensorZero,prompts and answers,"protections on, clickhouse",2026-10,50,161.28,232.83,239.87,yes,
+TensorZero,prompts and answers,"protections on, clickhouse",2026-10,200,161.97,240.86,250.58,yes,
+Agent Router,prompts and answers,routing only,2026-10,50,1.89,2.73,3.19,yes,
+Agent Router,prompts and answers,routing only,2026-10,200,1.77,2.53,2.93,yes,
+Agent Router,prompts and answers,protections on,2026-10,50,2.10,3.03,3.53,yes,
+Agent Router,prompts and answers,protections on,2026-10,200,2.03,3.01,4.73,yes,
+Kong Gateway,prompts and answers,routing only,2026-10,50,1.57,2.36,2.84,yes,
+Kong Gateway,prompts and answers,routing only,2026-10,200,1.32,2.21,2.41,yes,
+Kong Gateway,prompts and answers,protections on,2026-10,50,1.58,2.41,3.05,yes,
+Kong Gateway,prompts and answers,protections on,2026-10,200,1.43,2.26,2.83,yes,
+Plano,prompts and answers,routing only,2026-10,50,23072.75,51693.66,56283.00,no,"16% served, 100% ok, p95 ≥ 1 s"
+Plano,prompts and answers,routing only,2026-10,200,23193.56,51076.89,58695.21,no,"4% served, 99% ok, p95 ≥ 1 s"
+Plano,prompts and answers,protections on,2026-10,50,28676.59,60849.87,75243.95,no,"14% served, 98% ok, p95 ≥ 1 s"
+Plano,prompts and answers,protections on,2026-10,200,29312.27,61938.91,67661.79,no,"4% served, 100% ok, p95 ≥ 1 s"
+IBM ContextForge,prompts and answers,routing only,2026-10,50,29.06,89.82,328.37,yes,
+IBM ContextForge,prompts and answers,routing only,2026-10,200,3492.34,4577.80,4770.54,no,"27% served, 71% ok, p95 ≥ 1 s"
+IBM ContextForge,prompts and answers,protections on,2026-10,50,4292.00,6059.57,6368.55,no,"83% served, 88% ok, p95 ≥ 1 s"
+IBM ContextForge,prompts and answers,protections on,2026-10,200,4991.17,6212.40,6608.50,no,"20% served, 75% ok, p95 ≥ 1 s"
+Helicone AI Gateway,prompts and answers,routing only,2026-10,50,1.42,2.19,2.44,yes,
+Helicone AI Gateway,prompts and answers,routing only,2026-10,200,1.21,2.00,2.26,yes,
+Helicone AI Gateway,prompts and answers,protections on,2026-10,50,1.36,2.22,2.43,yes,
+Helicone AI Gateway,prompts and answers,protections on,2026-10,200,1.14,1.98,2.18,yes,
+Baseline (no gateway),"agent actions, end to end",no gateway,2026-10,50,0.25,0.35,0.43,yes,
+Baseline (no gateway),"agent actions, end to end",no gateway,2026-10,200,0.19,0.24,0.27,yes,
+Atryum,"agent actions, end to end",routing only,2026-10,50,15.01,17.19,18.05,yes,
+Atryum,"agent actions, end to end",routing only,2026-10,200,1362.31,2096.16,2491.11,no,Served about 72 requests per second.
+Atryum,"agent actions, end to end",protections on,2026-10,50,5.99,6.91,7.56,yes,
+Atryum,"agent actions, end to end",protections on,2026-10,200,5.69,6.66,7.45,yes,
+IBM ContextForge,"agent actions, end to end",routing only,2026-10,50,1069.56,2723.38,3187.49,no,Served about 47 requests per second.
+IBM ContextForge,"agent actions, end to end",routing only,2026-10,200,1962.40,2754.58,2878.54,no,Served about 47 requests per second.
+IBM ContextForge,"agent actions, end to end",protections on,2026-10,50,4350.59,7249.19,7426.57,no,Served about 23 requests per second.
+IBM ContextForge,"agent actions, end to end",protections on,2026-10,200,3959.80,5795.51,5938.70,no,Served about 24 requests per second.
+LiteLLM,"agent actions, end to end","protections on, account number replaced",2026-10,50,7197.72,7830.25,8309.88,no,"Served about 14 requests per second. The account number was replaced, because the personal data check would have refused the payment."
+LiteLLM,"agent actions, end to end","protections on, account number replaced",2026-10,200,7107.33,7720.17,8268.27,no,"Served about 14 requests per second. The account number was replaced, because the personal data check would have refused the payment."
+LiteLLM,"agent actions, end to end","protections on, payment refused",2026-10,50,6339.07,7118.15,7150.48,no,"Served about 16 requests per second. The payment was refused because its account number looked like a Social Security number, and the tool did not run."
+LiteLLM,"agent actions, end to end","protections on, payment refused",2026-10,200,6263.29,7003.07,7087.49,no,"Served about 16 requests per second. The payment was refused because its account number looked like a Social Security number, and the tool did not run."
+Bifrost,"agent actions, end to end",protections on,2026-10,50,2.34,2.62,2.82,yes,
+Bifrost,"agent actions, end to end",protections on,2026-10,200,2.17,2.39,3.49,yes,
+VerifyWise,"agent actions, end to end","protections on, account number replaced",2026-10,50,2403.14,4622.50,6001.93,no,"Served about 38 requests per second. The account number was replaced, because the personal data check would have refused the payment."
+VerifyWise,"agent actions, end to end","protections on, account number replaced",2026-10,200,2518.07,4769.78,6108.60,no,"Served about 37 requests per second. The account number was replaced, because the personal data check would have refused the payment."
+VerifyWise,"agent actions, end to end","protections on, payment refused",2026-10,50,16.71,24.56,219.01,yes,"The payment was refused because its account number looked like a Social Security number, and the tool did not run."
+VerifyWise,"agent actions, end to end","protections on, payment refused",2026-10,200,1362.70,3088.04,4022.46,no,"Served about 66 requests per second. The payment was refused because its account number looked like a Social Security number, and the tool did not run."
+Meilynx,"agent actions, end to end","protections on, encrypted path to the tool server",2026-10,50,9.89,11.49,18.42,no,A rate limit in this build refused 1.6% of the calls.
+Meilynx,"agent actions, end to end","protections on, encrypted path to the tool server",2026-10,200,0.39,0.45,0.50,no,"A rate limit in this build refused most of the calls, so these times do not show its speed."
+Meilynx,"agent actions, end to end","protections on, encrypted path to the tool server",2026-10,40,6.96,8.17,8.95,no,Below the rate limit. 2% of calls were refused while sessions started.
+Atryum,"agent actions, end to end","protections on, encrypted path to the tool server",2026-10,50,6.69,7.62,8.20,yes,Same encrypted path to the tool server as Meilynx.
+Atryum,"agent actions, end to end","protections on, encrypted path to the tool server",2026-10,200,6.56,7.46,8.24,yes,Same encrypted path to the tool server as Meilynx.
+Meilynx,prompts and answers,routing only,2026-11,50,2.64,3.46,3.86,yes,
+Meilynx,prompts and answers,routing only,2026-11,200,2.39,3.30,7.45,yes,
+Meilynx,prompts and answers,protections on,2026-11,50,3.80,4.59,5.06,yes,
+Meilynx,prompts and answers,protections on,2026-11,200,3.54,22.85,157.73,yes,
+Meilynx,prompts and answers,protections on,2026-11,200,3.51,4.44,7.65,yes,repeat run

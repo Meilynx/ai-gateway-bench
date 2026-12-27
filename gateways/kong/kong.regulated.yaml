@@ -1,0 +1,101 @@
+_format_version: "3.0"
+_transform: true
+
+consumers:
+- username: bench-client
+  keyauth_credentials:
+  - key: bench-consumer-key-not-secret
+
+services:
+- name: llm-openai
+  url: http://host.docker.internal:8080
+  routes:
+  - name: openai-chat
+    paths: ["/v1/chat/completions"]
+    strip_path: false
+    plugins:
+    - name: key-auth
+      config:
+        key_names: ["x-api-key"]
+        key_in_query: false
+        hide_credentials: true
+    - name: ai-prompt-guard
+      config:
+        deny_patterns:
+        - '\d{3}-\d{2}-\d{4}'
+        - '\bMRN\b'
+        - '\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b'
+        - '\bDOB\b'
+        match_all_roles: true
+        allow_all_conversation_history: false
+        max_request_body_size: 1048576
+    - name: ai-proxy
+      config:
+        route_type: llm/v1/chat
+        auth:
+          header_name: Authorization
+          header_value: Bearer sk-stub-provider-key-not-secret
+        model:
+          provider: openai
+          options:
+            upstream_url: http://host.docker.internal:8080/v1/chat/completions
+        max_request_body_size: 1048576
+        logging:
+          log_payloads: true
+          log_statistics: true
+    - name: file-log
+      config:
+        path: /bench-logs/kong-regulated.jsonl
+
+- name: llm-anthropic
+  url: http://host.docker.internal:8080
+  routes:
+  - name: anthropic-messages
+    paths: ["/v1/messages"]
+    strip_path: false
+    plugins:
+    - name: key-auth
+      config:
+        key_names: ["x-api-key"]
+        key_in_query: false
+        hide_credentials: true
+    - name: ai-prompt-guard
+      config:
+        deny_patterns:
+        - '\d{3}-\d{2}-\d{4}'
+        - '\bMRN\b'
+        - '\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b'
+        - '\bDOB\b'
+        match_all_roles: true
+        allow_all_conversation_history: false
+        max_request_body_size: 1048576
+    - name: ai-proxy
+      config:
+        route_type: llm/v1/chat
+        auth:
+          header_name: x-api-key
+          header_value: sk-stub-provider-key-not-secret
+        model:
+          provider: anthropic
+          options:
+            anthropic_version: "2023-06-01"
+            upstream_url: http://host.docker.internal:8080/v1/messages
+        max_request_body_size: 1048576
+        logging:
+          log_payloads: true
+          log_statistics: true
+    - name: file-log
+      config:
+        path: /bench-logs/kong-regulated.jsonl
+
+- name: bench-health
+  url: http://host.docker.internal:8080/healthz
+  routes:
+  - name: healthz
+    paths: ["/healthz"]
+    plugins:
+    - name: request-termination
+      config:
+        status_code: 200
+        content_type: application/json
+        body: '{"status":"ok","source":"kong request-termination"}'

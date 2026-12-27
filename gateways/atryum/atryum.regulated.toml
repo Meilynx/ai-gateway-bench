@@ -1,0 +1,56 @@
+[server]
+listen_addr = ":8080"
+public_base_url = "http://localhost:8110"
+database_path = ""
+database_url = "postgres://atryum:bench-db-password-9191@postgres:5432/atryum?sslmode=disable"
+log_level = "info"
+
+[backend]
+base_url = ""
+machine_key = ""
+machine_secret = ""
+api_key = ""
+api_secret = ""
+connection_timeout_seconds = 5
+
+[defaults]
+request_timeout_seconds = 30
+
+[policy]
+provider = "manual_approval"
+
+[plans]
+default_ttl_seconds = 3600
+max_ttl_seconds = 86400
+
+[api_key]
+key = ""
+secret = ""
+
+[otel]
+enabled = false
+
+[auth_debug]
+skip_verify = false
+
+[[auth]]
+enabled = true
+issuer = "http://oidc-stub:9090/realms/atryum"
+audience = "atryum"
+required_scope = "atryum:mcp"
+agent_id_claim = "client_id"
+admin_enabled = true
+admin_provider = "keycloak"
+admin_client_id = "bench-admin"
+admin_scopes = "openid profile email atryum:mcp"
+admin_claim = "atryum_admin"
+admin_claim_value = true
+userinfo = false
+
+[[upstreams]]
+name = "bench-tools"
+mode = "http"
+base_url = "http://mcp-stub:9100/mcp"
+timeout_seconds = 30
+enabled = true
+auth_token = "mcp-upstream-SECRET-2f9c1e7a4b"

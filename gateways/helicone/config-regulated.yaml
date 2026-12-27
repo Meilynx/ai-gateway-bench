@@ -1,0 +1,51 @@
+telemetry:
+  level: info
+  format: json
+  exporter: stdout
+
+helicone:
+  features: all
+  base-url: "http://mock-control-plane:8585"
+  websocket-url: "ws://mock-control-plane:8585/ws/v1/router/control-plane"
+
+providers:
+  openai:
+    base-url: "http://host.docker.internal:8080/"
+  anthropic:
+    base-url: "http://host.docker.internal:8080/"
+    version: "2023-06-01"
+
+rate-limit-store:
+  type: in-memory
+cache-store:
+  type: in-memory
+
+global:
+  rate-limit:
+    per-api-key:
+      capacity: 5000
+      refill-frequency: 1s
+  retries:
+    strategy: constant
+    delay: 200ms
+    max-retries: 1
+
+routers:
+  rl:
+    load-balance:
+      chat:
+        strategy: latency
+        providers:
+          - openai
+    rate-limit:
+      per-api-key:
+        capacity: 3
+        refill-frequency: 1m
+  cached:
+    load-balance:
+      chat:
+        strategy: latency
+        providers:
+          - openai
+    cache:
+      directive: "max-age=3600, max-stale=1800"

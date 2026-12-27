@@ -1,0 +1,42 @@
+version: v0.4.0
+
+model_providers:
+  - model: stub/gpt-4o-mini
+    base_url: http://host.docker.internal:8080
+    provider_interface: openai
+    access_key: sk-stub-provider-key-not-secret
+    default: true
+  - model: stub/claude-sonnet-5
+    base_url: http://host.docker.internal:8080
+    provider_interface: openai
+    access_key: sk-stub-provider-key-not-secret
+
+filters:
+  - id: pii_anonymizer
+    url: http://pii-filter:10501/anonymize
+    type: http
+  - id: pii_output_scan
+    url: http://pii-filter:10501/scan-output
+    type: http
+
+listeners:
+  - type: model
+    name: llm_gateway
+    port: 12000
+    input_filters:
+      - pii_anonymizer
+    output_filters:
+      - pii_output_scan
+
+ratelimits:
+  - model: gpt-4o-mini
+    selector:
+      key: x-bench-tenant
+      value: ratelimited
+    limit:
+      tokens: 100
+      unit: minute
+
+tracing:
+  random_sampling: 100
+  opentracing_grpc_endpoint: http://otel-collector:4317

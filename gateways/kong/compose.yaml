@@ -1,0 +1,40 @@
+x-gateway: &gateway
+  image: kong:3.9.4@sha256:aa4a4687b1330e427ad0d3b27a0606b833894297c78abf1a212edc9ba73c8620
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "8000:8000"             # proxy (HTTP)
+    - "127.0.0.1:8001:8001"   # Admin API: read-only in DB-less except POST /config. Host-only, for probes.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment:
+    KONG_DATABASE: "off"
+    KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yaml
+    KONG_PROXY_ACCESS_LOG: /dev/stdout
+    KONG_ADMIN_ACCESS_LOG: /dev/stdout
+    KONG_PROXY_ERROR_LOG: /dev/stderr
+    KONG_ADMIN_ERROR_LOG: /dev/stderr
+    KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+    KONG_ANONYMOUS_REPORTS: "off"
+    KONG_NGINX_WORKER_PROCESSES: "2"
+  healthcheck:
+    test: ["CMD", "kong", "health"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+
+services:
+  kong:
+    <<: *gateway
+    profiles: ["default"]
+    container_name: bench-kong
+    volumes:
+      - ./kong.yaml:/kong/declarative/kong.yaml:ro
+
+  kong-regulated:
+    <<: *gateway
+    profiles: ["regulated"]
+    container_name: bench-kong
+    volumes:
+      - ./kong.regulated.yaml:/kong/declarative/kong.yaml:ro
+      - ./logs:/bench-logs

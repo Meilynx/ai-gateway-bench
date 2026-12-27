@@ -1,0 +1,104 @@
+{
+  "$schema": "https://www.getbifrost.ai/schema",
+  "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+  "setup_token": "env.BIFROST_SETUP_TOKEN",
+  "client": {
+    "enable_logging": true,
+    "disable_content_logging": false,
+    "log_retention_days": 365,
+    "enforce_auth_on_inference": true,
+    "allow_direct_keys": false,
+    "allow_per_request_content_storage_override": false,
+    "allow_per_request_raw_override": false,
+    "allowed_origins": ["http://localhost:18080"],
+    "mcp_server_auth_mode": "headers"
+  },
+  "config_store": {
+    "enabled": true,
+    "type": "postgres",
+    "config": { "host": "postgres", "port": "5432", "user": "bifrost", "password": "env.PG_PASSWORD", "db_name": "bifrost", "ssl_mode": "disable" }
+  },
+  "logs_store": {
+    "enabled": true,
+    "type": "postgres",
+    "config": { "host": "postgres", "port": "5432", "user": "bifrost", "password": "env.PG_PASSWORD", "db_name": "bifrost", "ssl_mode": "disable" },
+    "retention_days": 365
+  },
+  "providers": {
+    "openai": {
+      "keys": [
+        { "id": "key-openai-stub", "name": "openai-stub", "value": "env.OPENAI_API_KEY", "models": ["*"], "weight": 1.0 }
+      ],
+      "network_config": { "base_url": "http://host.docker.internal:8080", "allow_private_network": true }
+    },
+    "anthropic": {
+      "keys": [
+        { "id": "key-anthropic-stub", "name": "anthropic-stub", "value": "env.ANTHROPIC_API_KEY", "models": ["*"], "weight": 1.0 }
+      ],
+      "network_config": { "base_url": "http://host.docker.internal:8080", "allow_private_network": true }
+    }
+  },
+  "plugins": [
+    { "name": "governance", "enabled": true, "config": { "is_vk_mandatory": true } },
+    { "name": "logging", "enabled": true }
+  ],
+  "governance": {
+    "auth_config": {
+      "admin_username": "env.BIFROST_ADMIN_USERNAME",
+      "admin_password": "env.BIFROST_ADMIN_PASSWORD",
+      "is_enabled": true
+    },
+    "budgets": [
+      { "id": "budget-bench", "virtual_key_id": "vk-bench-regulated", "max_limit": 100000.0, "reset_duration": "1M" },
+      { "id": "budget-restricted", "virtual_key_id": "vk-bench-restricted", "max_limit": 10.0, "reset_duration": "1M" }
+    ],
+    "rate_limits": [
+      { "id": "rl-bench", "request_max_limit": 10000000, "request_reset_duration": "1h", "token_max_limit": 100000000000, "token_reset_duration": "1h" },
+      { "id": "rl-restricted", "request_max_limit": 60, "request_reset_duration": "1m" }
+    ],
+    "virtual_keys": [
+      {
+        "id": "vk-bench-regulated",
+        "name": "bench-regulated",
+        "value": "env.BIFROST_VK_REGULATED",
+        "is_active": true,
+        "rate_limit_id": "rl-bench",
+        "provider_configs": [
+          { "provider": "openai", "weight": 1.0, "allowed_models": ["*"], "key_ids": ["*"] },
+          { "provider": "anthropic", "weight": 1.0, "allowed_models": ["*"], "key_ids": ["*"] }
+        ],
+        "mcp_configs": [
+          { "mcp_client_name": "bench_tools", "tools_to_execute": ["get_discharge_summary", "payments_create", "payer_submit_prior_auth", "slow_tool"] }
+        ]
+      },
+      {
+        "id": "vk-bench-restricted",
+        "name": "bench-restricted",
+        "value": "env.BIFROST_VK_RESTRICTED",
+        "is_active": true,
+        "rate_limit_id": "rl-restricted",
+        "provider_configs": [
+          { "provider": "openai", "weight": 1.0, "allowed_models": ["gpt-4o-mini"], "key_ids": ["*"] }
+        ],
+        "mcp_configs": [
+          { "mcp_client_name": "bench_tools", "tools_to_execute": ["get_discharge_summary"] }
+        ]
+      }
+    ]
+  },
+  "mcp": {
+    "client_configs": [
+      {
+        "client_id": "bench_tools",
+        "name": "bench_tools",
+        "connection_type": "http",
+        "connection_string": "http://mcp-stub:9090/mcp",
+        "auth_type": "headers",
+        "headers": { "Authorization": "env.MCP_AUTH_HEADER" },
+        "tools_to_execute": ["*"],
+        "tools_to_auto_execute": [],
+        "tool_execution_timeout": "5s"
+      }
+    ]
+  }
+}

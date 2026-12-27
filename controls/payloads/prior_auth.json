@@ -1,0 +1,1 @@
+{"tool":"payer.submit_prior_auth","arguments":{"member_id":"XQ8841209","diagnosis_code":"M54.16","procedure_code":"63030","provider_npi":"1932487605","urgency":"standard","delegated_from":"intake-agent","delegated_to":"submission-agent"}}

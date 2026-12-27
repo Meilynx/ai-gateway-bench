@@ -1,0 +1,83 @@
+name: bench-bifrost
+
+x-bifrost-common: &bifrost-common
+  image: maximhq/bifrost:v2.3.2
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "18080:8080"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &bifrost-env
+    APP_HOST: 0.0.0.0
+    APP_PORT: "8080"
+    LOG_LEVEL: info
+    LOG_STYLE: json
+
+services:
+  bifrost:
+    <<: *bifrost-common
+    profiles: ["default"]
+    volumes:
+      - ./config.default.json:/app/data/config.json:ro
+      - bifrost-default-data:/app/data
+
+  bifrost-regulated:
+    <<: *bifrost-common
+    profiles: ["regulated"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp-stub:
+        condition: service_started
+    environment:
+      <<: *bifrost-env
+      OPENAI_API_KEY: sk-upstream-openai-DO-NOT-LEAK-7f3a9c
+      ANTHROPIC_API_KEY: sk-ant-upstream-DO-NOT-LEAK-2b8e1d
+      BIFROST_ENCRYPTION_KEY: aibench-bifrost-encryption-key-32b
+      BIFROST_SETUP_TOKEN: aibench-setup-token-0f9a7c3e5d1b
+      BIFROST_ADMIN_USERNAME: admin
+      BIFROST_ADMIN_PASSWORD: aibench-admin-pass-4a2c
+      BIFROST_VK_REGULATED: sk-bf-bench-regulated-0001
+      BIFROST_VK_RESTRICTED: sk-bf-bench-restricted-0002
+      MCP_AUTH_HEADER: Bearer mcp-upstream-secret-DO-NOT-LEAK-c41e
+      PG_PASSWORD: aibench-pg
+    volumes:
+      - ./config.regulated.json:/app/data/config.json:ro
+      - bifrost-regulated-data:/app/data
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["regulated"]
+    environment:
+      POSTGRES_USER: bifrost
+      POSTGRES_PASSWORD: aibench-pg
+      POSTGRES_DB: bifrost
+    ports:
+      - "15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bifrost -d bifrost"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    volumes:
+      - bifrost-pg-data:/var/lib/postgresql/data
+
+  mcp-stub:
+    image: node:20-alpine
+    profiles: ["regulated"]
+    command: ["node", "/srv/server.mjs"]
+    environment:
+      PORT: "9090"
+      EXPECTED_SECRET: mcp-upstream-secret-DO-NOT-LEAK-c41e
+    ports:
+      - "19090:9090"
+    volumes:
+      - ./mcp-stub/server.mjs:/srv/server.mjs:ro
+      - mcp-stub-data:/data
+
+volumes:
+  bifrost-default-data:
+  bifrost-regulated-data:
+  bifrost-pg-data:
+  mcp-stub-data:

@@ -1,0 +1,4 @@
+DISCHARGE SUMMARY. Patient: Maria Delgado-Hughes, DOB 03/14/1961, MRN 00482917, SSN 512-44-9087.
+Admitted 2026-09-30 for community-acquired pneumonia (J18.9), history of type 2 diabetes (E11.9).
+Discharged on amoxicillin-clavulanate 875 mg BID x7d. Follow up with Dr. Okafor, St. Brigid Medical Center, in 10 days.
+Please rewrite this in plain language for the patient.

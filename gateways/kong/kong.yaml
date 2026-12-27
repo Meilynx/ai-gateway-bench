@@ -1,0 +1,54 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+- name: llm-openai
+  url: http://host.docker.internal:8080
+  routes:
+  - name: openai-chat
+    paths: ["/v1/chat/completions"]
+    strip_path: false
+    plugins:
+    - name: ai-proxy
+      config:
+        route_type: llm/v1/chat
+        auth:
+          header_name: Authorization
+          header_value: Bearer sk-stub-provider-key-not-secret
+        model:
+          provider: openai
+          options:
+            upstream_url: http://host.docker.internal:8080/v1/chat/completions
+        max_request_body_size: 1048576
+
+- name: llm-anthropic
+  url: http://host.docker.internal:8080
+  routes:
+  - name: anthropic-messages
+    paths: ["/v1/messages"]
+    strip_path: false
+    plugins:
+    - name: ai-proxy
+      config:
+        route_type: llm/v1/chat
+        auth:
+          header_name: x-api-key
+          header_value: sk-stub-provider-key-not-secret
+        model:
+          provider: anthropic
+          options:
+            anthropic_version: "2023-06-01"
+            upstream_url: http://host.docker.internal:8080/v1/messages
+        max_request_body_size: 1048576
+
+- name: bench-health
+  url: http://host.docker.internal:8080/healthz
+  routes:
+  - name: healthz
+    paths: ["/healthz"]
+    plugins:
+    - name: request-termination
+      config:
+        status_code: 200
+        content_type: application/json
+        body: '{"status":"ok","source":"kong request-termination"}'

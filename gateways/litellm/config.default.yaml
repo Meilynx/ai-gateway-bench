@@ -1,0 +1,14 @@
+model_list:
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_base: http://host.docker.internal:8080/v1
+      api_key: os.environ/STUB_OPENAI_KEY
+  - model_name: claude-sonnet-5
+    litellm_params:
+      model: anthropic/claude-sonnet-5
+      api_base: http://host.docker.internal:8080
+      api_key: os.environ/STUB_ANTHROPIC_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

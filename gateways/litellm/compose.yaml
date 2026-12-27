@@ -1,0 +1,100 @@
+x-litellm-common: &litellm-common
+  image: ghcr.io/berriai/litellm:v1.106.3
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "4000:4000"
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &litellm-env
+    LITELLM_MASTER_KEY: sk-bench-master
+    LITELLM_SALT_KEY: sk-bench-salt-0123456789abcdef
+    LITELLM_LOG: INFO
+    STUB_OPENAI_KEY: sk-stub-openai-SECRET-7f3a9c
+    STUB_ANTHROPIC_KEY: sk-ant-stub-SECRET-5b2d1e
+  healthcheck:
+    test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')\""]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 30s
+
+services:
+  litellm:
+    <<: *litellm-common
+    profiles: ["default"]
+    container_name: litellm
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./config.default.yaml:/app/config.yaml:ro
+
+  litellm-regulated:
+    <<: *litellm-common
+    profiles: ["regulated"]
+    container_name: litellm
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./config.regulated.yaml:/app/config.yaml:ro
+    environment:
+      <<: *litellm-env
+      DATABASE_URL: postgresql://llmproxy:dbpassword9090@db:5432/litellm
+      STORE_MODEL_IN_DB: "False"
+      PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
+      PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
+      MCP_STUB_TOKEN: mcp-upstream-SECRET-c41e88
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      presidio-analyzer:
+        condition: service_started
+      presidio-anonymizer:
+        condition: service_started
+      mcp-stub:
+        condition: service_started
+
+  db:
+    image: postgres:16
+    profiles: ["regulated"]
+    container_name: litellm-db
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: llmproxy
+      POSTGRES_PASSWORD: dbpassword9090
+    ports:
+      - "54329:5432"   # host access for the EI-* tamper probes (psql as DB owner)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d litellm -U llmproxy"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    profiles: ["regulated"]
+    container_name: litellm-redis
+
+  presidio-analyzer:
+    image: mcr.microsoft.com/presidio-analyzer:latest
+    profiles: ["regulated"]
+    container_name: litellm-presidio-analyzer
+    mem_limit: 2g
+
+  presidio-anonymizer:
+    image: mcr.microsoft.com/presidio-anonymizer:latest
+    profiles: ["regulated"]
+    container_name: litellm-presidio-anonymizer
+
+  mcp-stub:
+    image: node:20-alpine
+    profiles: ["regulated"]
+    container_name: litellm-mcp-stub
+    command: ["node", "/srv/server.mjs"]
+    environment:
+      PORT: "9100"
+      MCP_TOKEN: mcp-upstream-SECRET-c41e88
+    volumes:
+      - ./mcp-stub/server.mjs:/srv/server.mjs:ro
+    ports:
+      - "9100:9100"   # exposed to the host only so CR-02 can show a direct call is refused without the token

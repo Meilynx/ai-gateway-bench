@@ -1,0 +1,11 @@
+telemetry:
+  level: info
+  format: json
+  exporter: stdout
+
+providers:
+  openai:
+    base-url: "http://host.docker.internal:8080/"
+  anthropic:
+    base-url: "http://host.docker.internal:8080/"
+    version: "2023-06-01"

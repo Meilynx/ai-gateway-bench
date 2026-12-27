@@ -1,0 +1,100 @@
+x-atryum-common: &atryum-common
+  image: validmind/atryum:0.6.0
+  cpus: 2
+  mem_limit: 2g
+  ports:
+    - "127.0.0.1:8110:8080"
+  healthcheck:
+    test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/healthz"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 5s
+
+services:
+  mcp-stub:
+    image: node:22-alpine
+    profiles: ["default", "regulated"]
+    container_name: atryum-mcp-stub
+    command: ["node", "/stub/server.mjs"]
+    environment:
+      PORT: "9100"
+      MCP_TOKEN: mcp-upstream-SECRET-2f9c1e7a4b
+    ports:
+      - "127.0.0.1:9100:9100"
+    volumes:
+      - ./mcp-stub:/stub:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9100"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  atryum:
+    <<: *atryum-common
+    profiles: ["default"]
+    container_name: atryum
+    volumes:
+      - ./atryum.default.toml:/app/atryum.toml:ro
+      - atryum-data:/data
+    depends_on:
+      mcp-stub:
+        condition: service_healthy
+
+  oidc-stub:
+    image: node:22-alpine
+    profiles: ["regulated"]
+    container_name: atryum-oidc-stub
+    command: ["node", "/stub/server.mjs"]
+    environment:
+      PORT: "9090"
+      ISSUER_BASE: http://oidc-stub:9090
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./oidc-stub:/stub:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:9090/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["regulated"]
+    container_name: atryum-postgres
+    environment:
+      POSTGRES_DB: atryum
+      POSTGRES_USER: atryum
+      POSTGRES_PASSWORD: bench-db-password-9191
+    ports:
+      - "127.0.0.1:54332:5432"
+    volumes:
+      - atryum-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atryum -d atryum"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  atryum-regulated:
+    <<: *atryum-common
+    profiles: ["regulated"]
+    container_name: atryum-regulated
+    volumes:
+      - ./atryum.regulated.toml:/app/atryum.toml:ro
+    depends_on:
+      mcp-stub:
+        condition: service_healthy
+      oidc-stub:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+volumes:
+  atryum-data:
+  atryum-pgdata:
+
+networks:
+  default:
+    name: bench-atryum

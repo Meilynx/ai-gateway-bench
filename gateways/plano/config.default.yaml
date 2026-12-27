@@ -1,0 +1,17 @@
+version: v0.4.0
+
+model_providers:
+  - model: stub/gpt-4o-mini
+    base_url: http://host.docker.internal:8080
+    provider_interface: openai
+    access_key: sk-stub-provider-key-not-secret
+    default: true
+  - model: stub/claude-sonnet-5
+    base_url: http://host.docker.internal:8080
+    provider_interface: openai
+    access_key: sk-stub-provider-key-not-secret
+
+listeners:
+  - type: model
+    name: llm_gateway
+    port: 12000

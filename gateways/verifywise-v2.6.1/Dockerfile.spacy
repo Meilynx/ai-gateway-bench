@@ -1,0 +1,6 @@
+# ai-gateway-bench derived image: the vendor's v2.6.1 AI Gateway image plus the spaCy model
+# Presidio's default analyzer config names (en_core_web_lg). The vendor image ships no
+# model and would download one from GitHub during the first PII scan (observed 2026-10-03
+# and re-checked at v2.6.1: spacy.util.get_installed_models() == []). Nothing else changes.
+FROM ghcr.io/verifywise-ai/verifywise-ai-gateway:v2.6.1@sha256:27762c75a7b07dd03f829d8d32e4c088a2da8cca4e7caf2e40a50da812eb90af
+RUN python -m spacy download en_core_web_lg

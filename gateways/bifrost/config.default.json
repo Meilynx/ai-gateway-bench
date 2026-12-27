@@ -1,0 +1,22 @@
+{
+  "$schema": "https://www.getbifrost.ai/schema",
+  "client": {
+    "enforce_auth_on_inference": false
+  },
+  "config_store": { "enabled": false },
+  "logs_store": { "enabled": false },
+  "providers": {
+    "openai": {
+      "keys": [
+        { "name": "openai-stub", "value": "sk-upstream-openai-DO-NOT-LEAK-7f3a9c", "models": ["*"], "weight": 1.0 }
+      ],
+      "network_config": { "base_url": "http://host.docker.internal:8080", "allow_private_network": true }
+    },
+    "anthropic": {
+      "keys": [
+        { "name": "anthropic-stub", "value": "sk-ant-upstream-DO-NOT-LEAK-2b8e1d", "models": ["*"], "weight": 1.0 }
+      ],
+      "network_config": { "base_url": "http://host.docker.internal:8080", "allow_private_network": true }
+    }
+  }
+}

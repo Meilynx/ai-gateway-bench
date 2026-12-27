@@ -1,0 +1,19 @@
+{
+  "_comment": "Lasso MCP Gateway, DEFAULT profile (vendor quick-start: `-p basic`, README.md:41-46). The gateway's own entry must be the FIRST key under mcpServers (config.py:83). __TARGET_DIR__ is rendered by run.sh. The upstream tool server is the stdio stub; the gateway spawns it with the `env` below (server.py:94-98).",
+  "mcpServers": {
+    "mcp-gateway": {
+      "command": "__TARGET_DIR__/.state/venv/bin/mcp-gateway",
+      "args": ["--mcp-json-path", "__TARGET_DIR__/.state/mcp.default.json", "-p", "basic"],
+      "servers": {
+        "stub": {
+          "command": "node",
+          "args": ["__TARGET_DIR__/mcp-stub/stdio-server.mjs"],
+          "env": {
+            "MCP_STUB_LOG": "__TARGET_DIR__/.state/stub-calls.default.jsonl",
+            "SLOW_MS": "12000"
+          }
+        }
+      }
+    }
+  }
+}

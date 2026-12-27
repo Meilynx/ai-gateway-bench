@@ -1,0 +1,3 @@
+# Collector output from the regulated profile (compose.yaml bind mount). Ephemeral.
+otel-out/*
+!otel-out/.gitkeep
